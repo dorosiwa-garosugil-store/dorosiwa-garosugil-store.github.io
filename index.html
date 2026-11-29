@@ -299,7 +299,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-4';
+const APP_VER = '2026.11.29-5';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -714,7 +714,7 @@ async function edSave(pub) {
   D.daily[date] = body; if (pub) S.edit = null; render();
   write(() => S.db.doc('daily/' + date).set(body), pub ? '조닝 공개로 바뀜' : '조닝 비공개로 보관');
 }
-document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.rcq !== undefined) { const x = RC.items[+e.target.dataset.rcq]; if (x) x.n = e.target.value; return; } if (e.target.id === 'rcNo') { RC.receipt = e.target.value; return; } if (e.target.id === 'skQ') { SK.q = e.target.value; const l = $('sklist'); if (l) l.innerHTML = skList(); return; } if (e.target.dataset && e.target.dataset.tdc) { TD.draft[e.target.dataset.tdc] = e.target.value; return; } if (e.target.id === 'prQ') { PR.q = e.target.value; const l = $('plist'); if (l) l.innerHTML = prList(); return; } const k = e.target.dataset && e.target.dataset.lg; if (k == null) return; if (!LG.draft || LG.draft.date !== LG.date) LG.draft = {date:LG.date}; LG.draft[k] = e.target.value; });
+document.addEventListener('input', e => { if (e.target.id === 'manQ') { S.manQ = e.target.value; const el = $('manList'); if (el) el.innerHTML = manListHtml(); return; } if (e.target.dataset && e.target.dataset.rcq !== undefined) { const x = RC.items[+e.target.dataset.rcq]; if (x) x.n = e.target.value; return; } if (e.target.id === 'rcNo') { RC.receipt = e.target.value; return; } if (e.target.id === 'skQ') { SK.q = e.target.value; const l = $('sklist'); if (l) l.innerHTML = skList(); return; } if (e.target.dataset && e.target.dataset.tdc) { TD.draft[e.target.dataset.tdc] = e.target.value; return; } if (e.target.id === 'prQ') { PR.q = e.target.value; const l = $('plist'); if (l) l.innerHTML = prList(); return; } const k = e.target.dataset && e.target.dataset.lg; if (k == null) return; if (!LG.draft || LG.draft.date !== LG.date) LG.draft = {date:LG.date}; LG.draft[k] = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'rcFile' && e.target.files && e.target.files[0]) { rcRun(e.target.files[0]); return; } if (e.target.dataset && e.target.dataset.rcq !== undefined) { render(); return; }
   const t = e.target;
   if (t.dataset.ed != null && S.edit) { S.edit.assign[t.dataset.ed][+t.dataset.hi] = t.value; t.setAttribute('style', posStyle(t.value)); const w = $('warns'); if (w) w.innerHTML = warnHtml(dayInfo(S.dDate)); }
@@ -1804,13 +1804,25 @@ async function rcGo() {
     RC.done = null; toast(/USED_RECEIPT/.test(e.message) ? '이미 차감한 영수증이에요 (차감 취소됨)' : '차감이 저장되지 않았어요. 다시 해 주세요.', true); render();
   });
 }
+const MAN_GROUPS = [['start', '📱 처음 볼 것'], ['cs', '🙋 손님 응대'], ['pay', '💳 계산 · 혜택'], ['visit', '📣 체험단 · 방문'], ['ops', '🏪 매장 운영']];
+function manCard(m, rd, q) {
+  const ok = manReady(m), n = (m.images || []).length, un = ok && !rd.has(mKey(m));
+  let sn = '';
+  if (q) { const b = (m.body || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/^[#"*!✕\-Q. ]+/gm, ''), i = b.toLowerCase().indexOf(q.toLowerCase());
+    if (i >= 0) { const s0 = Math.max(0, i - 18), t = b.slice(s0, i + q.length + 30).replace(/\s+/g, ' '); sn = `<div style="font-size:12.5px;margin-top:4px;line-height:1.5">${s0 ? '…' : ''}${esc(t).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), x => `<mark style="background:#ffe58a;color:inherit;border-radius:3px">${x}</mark>`)}…</div>`; } }
+  return `<button class="card row" style="width:100%;text-align:left;${ok ? '' : 'opacity:.45'}" ${ok ? `data-act="manOpen" data-v="${esc(m.id)}"` : 'disabled'}><div class="grow"><div class="tt" style="font-size:15px;font-weight:700">${un ? dot : ''}${esc(m.title)}${un && m.ed && rd.has(m.id) ? ' <small style="color:var(--dan);font-weight:700">수정됨</small>' : ''}</div><div class="mut" style="margin-top:3px">${ok ? esc(m.desc || '') + (n ? ` · ${n}장` : '') : '준비 중'}</div>${sn}</div><span class="mut" style="font-size:18px">${ok ? '›' : ''}</span></button>`;
+}
+function manListHtml() {
+  const list = C().manuals || [], rd = manReadSet(), q = (S.manQ || '').trim();
+  if (q) { const ql = q.toLowerCase(), hit = list.filter(m => [m.title, m.desc, m.body].join(' ').toLowerCase().includes(ql));
+    return hit.length ? `<div class="mut" style="font-size:12px;margin:0 2px 6px">'${esc(q)}' 검색 결과 ${hit.length}개</div>` + hit.map(m => manCard(m, rd, q)).join('') : `<div class="card empty">'${esc(q)}'이(가) 들어간 매뉴얼이 없어요.</div>`; }
+  const keys = MAN_GROUPS.map(g => g[0]);
+  return [...MAN_GROUPS, ['', '기타']].map(([k, t]) => { const l = list.filter(m => k ? m.group === k : !keys.includes(m.group)); return l.length ? `<div class="mut" style="font-weight:750;font-size:12.5px;margin:14px 4px 6px">${t}</div>` + l.map(m => manCard(m, rd)).join('') : ''; }).join('') || '<div class="card empty">등록된 매뉴얼이 없어요.</div>';
+}
 function vManual() {
-  const list = C().manuals || [];
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px">업무 매뉴얼</b></div>`;
-  const rd = manReadSet();
-  h += list.map(m => { const ok = manReady(m), n = (m.images || []).length, un = ok && !rd.has(mKey(m));
-    return `<button class="card row" style="width:100%;text-align:left;${ok ? '' : 'opacity:.45'}" ${ok ? `data-act="manOpen" data-v="${esc(m.id)}"` : 'disabled'}><div class="grow"><div class="tt" style="font-size:15px;font-weight:700">${un ? dot : ''}${esc(m.title)}${un && m.ed && rd.has(m.id) ? ' <small style="color:var(--dan);font-weight:700">수정됨</small>' : ''}</div><div class="mut" style="margin-top:3px">${ok ? esc(m.desc || '') + (n ? ` · ${n}장` : '') : '준비 중'}</div></div><span class="mut" style="font-size:18px">${ok ? '›' : ''}</span></button>`; }).join('') || '<div class="card empty">등록된 매뉴얼이 없어요.</div>';
-  return h;
+  h += `<div style="position:relative;margin-bottom:4px"><input id="manQ" type="search" placeholder="🔍 검색 (예: 건조기, 택스, 피팅)" value="${esc(S.manQ || '')}" style="width:100%;height:44px;border-radius:12px;border:1px solid var(--edge);background:var(--card);padding:0 14px;font-size:15px;color:inherit"></div>`;
+  return h + `<div id="manList">${manListHtml()}</div>`;
 }
 function manualSheet() {
   const list = C().manuals || [];
@@ -2009,7 +2021,7 @@ document.addEventListener('click', async e => {
     case 'repQ': [LG.rep.from, LG.rep.to] = repRange(v); repLoad(); return;
     case 'repGo': LG.rep.from = $('rFrom').value || LG.rep.from; LG.rep.to = $('rTo').value || LG.rep.to; repLoad(); return;
     case 'repCopy': repCopy(); return;
-    case 'manOpen': { const m = (C().manuals || []).find(x => x.id === v); if (m) { manMark(m); viewer(m); if (S.tab === 'manual') render(); } return; }
+    case 'manOpen': { const m = (C().manuals || []).find(x => x.id === v); if (m) { manMark(m); viewer(m); const q = S.tab === 'manual' && (S.manQ || '').trim().toLowerCase(); if (q) setTimeout(() => document.querySelectorAll('#viewer details').forEach(d => { if (d.textContent.toLowerCase().includes(q)) d.open = true; }), 30); if (S.tab === 'manual') { const el = $('manList'); if (el) el.innerHTML = manListHtml(); } } return; }
     case 'go': if (v === 'ckhist') CKH.data = null; if (v === 'todo') tdLoad(); if (v === 'log') { LG.date = T.date; LG.day = null; LG.err = ''; LG.draft = null; } S.tab = v; scrollTo(0, 0); break;
     case 'myMonth': S.tab = 'month'; S.mView = 'mine'; scrollTo(0, 0); break;
     case 'mMove': { const ks = monthKeys(); S.month = ks[ks.indexOf(S.month) + +v] || S.month; break; }
