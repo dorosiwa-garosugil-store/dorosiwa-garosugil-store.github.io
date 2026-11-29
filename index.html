@@ -132,6 +132,7 @@ details.rb>summary::-webkit-details-marker{display:none}details.rb>summary::afte
 .qc{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--edge);background:var(--card);border-radius:8px;padding:3px 7px;font-size:12px;color:inherit;cursor:pointer}.qc b{font-weight:800}.qc.qz{background:rgba(214,58,58,.12);border-color:rgba(214,58,58,.45);color:var(--dan)}.qc.ql{background:rgba(232,140,0,.13);border-color:rgba(232,140,0,.5);color:#b86e00}
 .qbad{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}.qbad.qz{background:rgba(214,58,58,.12);color:var(--dan)}.qbad.ql{background:rgba(232,140,0,.13);color:#b86e00}
 .rb-img{display:block;width:100%;border-radius:10px;margin:2px 0 12px;border:1px solid var(--edge)}.rb-say{background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px;margin:6px 0}.rb-li{padding-left:14px;position:relative;margin:4px 0;color:var(--mut)}.rb-li::before{content:'•';position:absolute;left:2px}
+.rb-ck{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--edge);background:var(--card);border-radius:12px;padding:9px 12px;margin:5px 0;color:inherit;font:inherit;font-size:14px}.rb-ck .bx{flex:0 0 22px;height:22px;border-radius:7px;border:2px solid var(--edge);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}.rb-ck.on .bx{background:#2fa36b;border-color:#2fa36b}.rb-ck small{display:block;color:#2fa36b;font-size:11.5px;font-weight:650;margin-top:2px}.rb-ck .st{font-size:12px;font-weight:700;color:var(--mut)}.rb-ck.on .st{color:#2fa36b}.rb-ck.on{border-color:#2fa36b55}.rb-ckc{font-size:12px;font-weight:750;color:#2fa36b;margin-left:4px}
 .rb-no{color:var(--dan);font-weight:650;margin:5px 0}.rb-em{color:var(--dan);font-weight:700;margin:4px 0}.rb-tip{background:rgba(52,120,246,.1);color:#2f6fe0;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600}
 .rb-q{font-weight:750;margin:16px 0 6px;display:flex;gap:8px;align-items:flex-start}.rbb>.rb-q:first-child{margin-top:2px}.rb-q span{flex:0 0 22px;height:22px;border-radius:7px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:12px}
 #viewer .vbody{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;touch-action:pan-x pan-y pinch-zoom}
@@ -299,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-8';
+const APP_VER = '2026.11.29-9';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1111,7 +1112,7 @@ async function tdLoad() {
   if (!ckUrl() || TD.loading) return; TD.loading = true;
   try { const r = await fetch(ckUrl() + '?todos=1&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); TD.data = j.todos || {}; TD.loaded = true; TD.at = Date.now(); }
   catch (e) { TD.loaded = true; TD.at = Date.now(); }
-  finally { TD.loading = false; if ((S.tab === 'todo' || S.tab === 'today') && !typing()) render(); }
+  finally { TD.loading = false; rbCkRefresh(); if ((S.tab === 'todo' || S.tab === 'today') && !typing()) render(); }
 }
 const tdSeenMap = () => ls.get('todoSeen', {});
 const tdDue = n => !!n.date && n.date <= T.date && !(TD.data[n.id] || {}).done;
@@ -1125,10 +1126,10 @@ async function tdDone(id) {
   if (!ckUrl()) { toast('서버 연결 후 사용할 수 있어요', true); return; }
   if (needName()) return;
   const cur = (TD.data[id] || {}).done;
-  if (cur && cur.by !== S.me && !(await ask(`${cur.by}님이 완료한 할 일이에요. 완료를 취소할까요?`, '취소하기', true))) return;
-  const x = TD.data[id] = TD.data[id] || {}; if (cur) delete x.done; else x.done = {by:S.me, at:new Date().toISOString()}; render();
+  if (cur && cur.by !== S.me && !(await ask(`${cur.by}님이 ${/^ck-/.test(id) ? '체크한 항목' : '완료한 할 일'}이에요. 취소할까요?`, '취소하기', true))) return;
+  const x = TD.data[id] = TD.data[id] || {}; if (cur) delete x.done; else x.done = {by:S.me, at:new Date().toISOString()}; render(); rbCkRefresh();
   try { await tdPost({id, op:cur ? 'undone' : 'done'}); } catch (e) { toast('저장하지 못했어요. 다시 눌러 주세요.', true); await tdLoad(); }
-  render();
+  render(); rbCkRefresh();
 }
 async function tdCmt(id) {
   if (needName()) return;
@@ -1844,11 +1845,22 @@ function manualSheet() {
 }
 /* 매뉴얼 본문 서식: ## 섹션(접기) / ### 소제목 / "멘트 / - 설명 / ✕ 하지 말 것 / ! 강조 / * 팁 / Q. 질문 */
 const rbIn = s => esc(s).replace(/\[([^\]]+)\]\(((?:https?:\/\/|tel:|manual\/)[^\s)]+)\)/g, (m, t, u) => `<a class="rb-a" href="${u}"${u.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${t}</a>`);
+/* @check 아이디 | 글 → 전 직원 체크(누가·언제), 서버 TD_ck-아이디 (할 일 완료와 같은 저장) */
+const rbCkHtml = (id, label) => { const d = (TD.data['ck-' + id] || {}).done; return `<button class="rb-ck${d ? ' on' : ''}" data-act="tdDone" data-v="ck-${esc(id)}" data-ck="${esc(id)}" data-lb="${esc(label)}"><span class="bx">${d ? '✓' : ''}</span><span class="grow">${rbIn(label)}${d ? `<small>✅ ${esc(fmtAt(d.at))} · ${esc(d.by)}</small>` : ''}</span><span class="st">${d ? '수령 완료' : '수령 전'}</span></button>`; };
+const fmtAt = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function rbCkRefresh() {
+  const v = $('viewer'); if (!v || v.style.display === 'none') return;
+  v.querySelectorAll('[data-ck]').forEach(el => { el.outerHTML = rbCkHtml(el.dataset.ck, el.dataset.lb || ''); });
+  v.querySelectorAll('[data-ckc]').forEach(el => { const ids = el.dataset.ckc.split(','); el.textContent = `✓ ${ids.filter(i => (TD.data['ck-' + i] || {}).done).length}/${ids.length}`; });
+}
 function richBody(t) {
-  let h = '', open = false, first = true;
-  for (const raw of t.split('\n')) {
-    const l = raw.trim(); if (!l) continue;
-    if (l.startsWith('## ')) { if (open) h += '</div></details>'; h += `<details class="rb" ${first ? 'open' : ''}><summary>${esc(l.slice(3))}</summary><div class="rbb">`; open = true; first = false; continue; }
+  let h = '', open = false, first = true; const lines = t.split('\n').map(x => x.trim()), secCk = [];
+  lines.forEach(l => { if (l.startsWith('## ')) secCk.push([]); else if (l.startsWith('@check ') && secCk.length) secCk[secCk.length - 1].push(l.slice(7).split('|')[0].trim()); });
+  let si = -1;
+  for (const l of lines) {
+    if (!l) continue;
+    if (l.startsWith('## ')) { si++; if (open) h += '</div></details>'; const ck = secCk[si] || []; h += `<details class="rb" ${first ? 'open' : ''}><summary>${esc(l.slice(3))}${ck.length ? ` <span class="rb-ckc" data-ckc="${esc(ck.join(','))}">✓ ${ck.filter(i => (TD.data['ck-' + i] || {}).done).length}/${ck.length}</span>` : ''}</summary><div class="rbb">`; open = true; first = false; continue; }
+    if (l.startsWith('@check ')) { const [id, ...r] = l.slice(7).split('|'); const lb = r.join('|').trim(); h += rbCkHtml(id.trim(), lb); continue; }
     if (l.startsWith('@img ')) h += `<img class="rb-img" src="${esc(l.slice(5).trim())}" alt="" loading="lazy">`;
     else if (l.startsWith('### ')) h += `<div class="rb-h">${rbIn(l.slice(4))}</div>`;
     else if (l.startsWith('Q. ')) h += `<div class="rb-q"><span>Q</span>${rbIn(l.slice(3))}</div>`;
@@ -1865,6 +1877,7 @@ function viewer(n) {
   const v = $('viewer');
   v.innerHTML = `<div class="vtop"><b class="grow">${esc(n.title)}</b><button class="btn sm" id="vClose">닫기</button></div><div class="vbody">${n.body ? (/^## /m.test(n.body) ? `<div style="width:100%;max-width:820px">${richBody(n.body)}</div>` : `<div class="card" style="width:100%;max-width:820px;white-space:pre-wrap;line-height:1.7;font-size:14px">${esc(n.body)}</div>`) : ''}${(n.images || []).map((src, i) => `<img src="${esc(src)}" loading="${i < 2 ? 'eager' : 'lazy'}" alt="${i + 1}쪽"${n.small ? ' style="max-width:340px"' : ''}>`).join('')}</div>`;
   v.style.display = 'flex'; document.body.style.overflow = 'hidden';
+  if (n.body && /^@check /m.test(n.body) && ckUrl()) { TD.at = 0; tdLoad(); }
   $('vClose').onclick = () => { v.style.display = 'none'; document.body.style.overflow = ''; };
 }
 function noticeSheet(n) {
