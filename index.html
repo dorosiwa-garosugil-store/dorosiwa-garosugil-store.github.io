@@ -79,6 +79,7 @@ label.f{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-wei
 .tbl th:first-child,.tbl td:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left;padding:4px 7px;min-width:66px}
 .tbl thead th:first-child{z-index:3;background:var(--soft)}
 .tbl .chip{padding:3px 4px;font-size:10.5px;border-radius:5px;min-width:38px}
+.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:4px}.mch{text-align:center;font-size:11.5px;font-weight:700;color:var(--mut);padding:2px 0 4px}.mcd{min-height:58px;border-radius:8px;background:var(--soft);padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:4px}.mcd.e{background:none}.mcd.td{outline:2px solid var(--ink)}.mdn{font-size:12.5px;font-weight:700}.mdn.sun,.mch.sun{color:#d23}.mdn.sat,.mch.sat{color:#36c}.mcd .chip{padding:3px 2px;font-size:10px;border-radius:5px;width:100%;max-width:46px;letter-spacing:-.3px}
 .tbl .tc{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .tbl th.wsun,.tbl th.wsun small{color:#d23}.tbl th.wsat,.tbl th.wsat small{color:#36c}
 .tbl .sr{position:sticky;background:var(--card);z-index:1;min-width:var(--sw);width:var(--sw);font-size:11.5px;padding:4px 1px!important}
@@ -298,7 +299,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-2';
+const APP_VER = '2026.11.29-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -562,7 +563,11 @@ function vMonth() {
     if (!S.me) h += needMe();
     else {
       const md = (D.months[S.month] || {})[S.me] || {}, n = days.filter(x => shift(md[x.day])).length;
-      h += `<div class="card"><h3>${esc(S.me)} · 근무 ${n}일 <button class="link" data-act="pickMe">변경</button></h3>${days.map(x => `<div class="li ${x.date === T.date ? 'me' : ''}"><div style="width:60px" class="${x.wd === '일' ? 'sun' : x.wd === '토' ? 'sat' : ''}"><b>${x.day}</b> <span class="mut">${x.wd}</span></div><div class="grow"></div>${shiftChip(md[x.day])}</div>`).join('')}</div>`;
+      const lead = WD.indexOf(days[0].wd), cells = [...Array(lead).fill(null), ...days];
+      while (cells.length % 7) cells.push(null);
+      h += `<div class="card"><h3>${esc(S.me)} · 근무 ${n}일 <button class="link" data-act="pickMe">변경</button></h3>
+        <div class="mcal">${WD.map(w => `<div class="mch ${w === '일' ? 'sun' : w === '토' ? 'sat' : ''}">${w}</div>`).join('')}${cells.map(x => !x ? '<div class="mcd e"></div>' : `<div class="mcd ${x.date === T.date ? 'td' : ''}"><div class="mdn ${x.wd === '일' || x.hol ? 'sun' : x.wd === '토' ? 'sat' : ''}">${x.day}</div>${md[x.day] ? shiftChip(md[x.day], true) : ''}</div>`).join('')}</div>
+        <details style="margin-top:10px"><summary class="mut" style="font-size:12.5px;cursor:pointer">목록으로 보기</summary>${days.map(x => `<div class="li ${x.date === T.date ? 'me' : ''}"><div style="width:60px" class="${x.wd === '일' ? 'sun' : x.wd === '토' ? 'sat' : ''}"><b>${x.day}</b> <span class="mut">${x.wd}</span></div><div class="grow"></div>${shiftChip(md[x.day])}</div>`).join('')}</details></div>`;
     }
   } else {
     const md = D.months[S.month] || {};
