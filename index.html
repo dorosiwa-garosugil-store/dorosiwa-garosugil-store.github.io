@@ -299,7 +299,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-3';
+const APP_VER = '2026.11.29-4';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1050,6 +1050,8 @@ function vPDetail() {
   h += sec('특징', (i.feat || []).length ? (i.feat.map(f => `<div class="rb-li" style="color:inherit">${esc(f)}</div>`).join('')) : '');
   h += sec('같은 라인 하의', i.line ? `<div style="font-weight:650">${esc(i.line)}</div>` : '');
   h += sec('컬러 · 사이즈', (p.colors.length || p.sizes.length) ? `${p.colors.length ? `<div style="font-size:13.5px;line-height:1.7"><span class="mut">컬러</span> ${p.colors.map(esc).join(' · ')}</div>` : ''}${p.sizes.length ? `<div style="font-size:13.5px;line-height:1.7"><span class="mut">사이즈</span> ${p.sizes.map(esc).join(' · ')}</div>` : ''}` : '');
+  { const RK = {g:['👍', '좋은 점'], b:['🤔', '아쉬운 점'], s:['📏', '사이즈'], r:['🙋', '추천'], n:['💡', '참고']}, rv = i.review || [];
+    h += sec('스탭 착용 후기', rv.length ? ['g', 'b', 's', 'r', 'n'].map(k => { const l = rv.filter(x => x.k === k); return l.length ? `<div style="margin-bottom:8px"><div style="font-size:12px;font-weight:700;margin-bottom:2px">${RK[k][0]} ${RK[k][1]}</div>${l.map(x => `<div class="rb-li" style="color:inherit;font-size:13.5px;line-height:1.6">${esc(x.t)}</div>`).join('')}</div>` : ''; }).join('') : ''); }
   h += sec('진열 위치', i.display ? `<div style="font-weight:650">${esc(i.display)}</div>` : '');
   h += `<div class="mut" style="text-align:center;font-size:11px;margin-top:8px">${esc(PR.data.infoSource || '')}</div>`;
   return h;
