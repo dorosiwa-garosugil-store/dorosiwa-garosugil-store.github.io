@@ -225,6 +225,8 @@ const normShift = v => String(v || '').trim().replace(/\s+/g, '').replace(/[–-
 let T = now();
 /* 대체휴무: 평일 공휴일만큼 따로 셈 (주말 휴무와 분리) */
 const ALT = ['대체휴무', '대휴'];
+/* 근무시간 선택지: 빠진 선택지(shiftRetired {v, last:'YYYY-MM'})는 그 달까지만 선택지·범례에 보임, 기록·색은 그대로 */
+const presetsFor = ym => [...C().shiftPresets, ...(C().shiftRetired || []).filter(r => ym && ym <= r.last && !C().shiftPresets.includes(r.v)).map(r => r.v)];
 const DEF = {store:'가로수길점', hours:{open:11, close:20}, staff:[], positions:[], shiftPresets:[], absences:['휴','요청휴무','연차'], guide:''};
 const D = ls.get('cache', {config:null, months:{}, daily:{}, notices:[]});
 const S = {
@@ -243,7 +245,7 @@ function shiftChip(v, short) {
   v = String(v || '').trim();
   if (!v) return `<span class="chip g">${short ? '·' : '-'}</span>`;
   let h = 0, s = 0, txt = v;
-  if (shift(v)) { const must = /!$/.test(v), pr = C().shiftPresets.filter(x => !/!$/.test(x)); let i = pr.indexOf(normShift(v).replace(/!$/, '')); if (i < 0) { let x = 0; for (const c of v) x = (x * 31 + c.charCodeAt(0)) >>> 0; i = x; } h = HUES[i % HUES.length]; s = 70;
+  if (shift(v)) { const must = /!$/.test(v), pr = [...new Set([...(C().shiftColorOrder || []), ...C().shiftPresets, ...(C().shiftRetired || []).map(r => r.v)])].filter(x => !/!$/.test(x)); let i = pr.indexOf(normShift(v).replace(/!$/, '')); if (i < 0) { let x = 0; for (const c of v) x = (x * 31 + c.charCodeAt(0)) >>> 0; i = x; } h = HUES[i % HUES.length]; s = 70;
     if (must) return `<span class="chip" style="background:hsl(${h} 62% 40%);color:#fff" title="필수 출근">${esc(v.replace(/\s*!$/, ''))}</span>`; }
   else if (v === '요청휴무') { h = 38; s = 85; if (short) txt = '요휴'; }
   else if (ALT.includes(v)) { h = 168; s = 55; if (short) txt = '대휴'; }
@@ -296,7 +298,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.27-9';
+const APP_VER = '2026.11.29-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -568,7 +570,7 @@ function vMonth() {
     h += staffFor(S.month).map((st, si) => `<tr class="${st.name === S.me ? 'me' : ''}"><td ${adm ? 'class="tap" data-act="staff"' : ''}>${esc(st.name)}<small>${esc(st.role)}</small></td>${days.map(x => `<td class="${x.date === T.date ? 'tc' : ''} ${adm ? 'tap' : ''}" ${adm ? `data-act="cell" data-i="${si}" data-v="${x.day}"` : ''}>${shiftChip((md[st.name] || {})[x.day], true)}</td>`).join('')}${adm ? statCells(md[st.name] || {}, days) : statCells(md[st.name] || {}, days, true)}</tr>`).join('');
     h += `<tr class="tot"><td>출근</td>${days.map(x => `<td>${x.on.length}</td>`).join('')}${adm ? '<td class="sr sr0"></td><td class="sr sr1"></td><td class="sr sr2"></td><td class="sr sr3"></td><td class="sr sr4"></td>' : '<td class="sr sr3 srl"></td><td class="sr sr4"></td>'}</tr></tbody></table></div>`;
     if (adm) { const rq = needOff(days); h += `<div class="mut" style="margin-top:8px">이번 달 필요 휴무 <b>${rq.weekend}일</b> (주말) · 대체휴무 <b>${rq.hol}일</b>${rq.names.length ? ` (${rq.names.map(esc).join(', ')})` : ' (평일 공휴일 없음)'}<br>휴무 = ${C().restTypes.filter(v => !ALT.includes(v)).map(esc).join('·')} · 대체 칸 = 쓴 대체휴무/필요 · 연차 등은 기타</div>`; }
-    h += `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:10px">${C().shiftPresets.map(v => /!$/.test(v) ? `<span class="row" style="gap:3px">${shiftChip(v)}<span class="mut" style="font-size:11px">필수 출근</span></span>` : shiftChip(v)).join('')}${shiftChip('휴')}${shiftChip('요청휴무')}${shiftChip('대체휴무')}</div>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:10px">${presetsFor(S.month).map(v => /!$/.test(v) ? `<span class="row" style="gap:3px">${shiftChip(v)}<span class="mut" style="font-size:11px">필수 출근</span></span>` : shiftChip(v)).join('')}${shiftChip('휴')}${shiftChip('요청휴무')}${shiftChip('대체휴무')}</div>`;
     if (adm) h += `<div class="row" style="margin-top:12px"><button class="btn grow" data-act="staff">직원 추가·수정</button></div><div class="mut" style="margin-top:8px">칸을 눌러 고친 뒤 아래 <b>저장</b>을 누르면 직원 화면에 반영돼요.</div>`;
   }
   return h;
@@ -595,7 +597,7 @@ function statCells(row, days, simple) {
 function cellSheet(si, day) {
   const st = staffFor(S.month)[si], key = S.month, md = D.months[key] || {}, cur = String((md[st.name] || {})[day] || '');
   const [y, m] = key.split('-').map(Number), wd = WD[new Date(y, m - 1, day).getDay()], n = new Date(y, m, 0).getDate();
-  const opts = [...C().shiftPresets, ...C().absences];
+  const opts = [...presetsFor(key), ...C().absences];
   sheet(`<h2>${esc(st.name)} · ${m}/${day}(${wd})</h2><div class="mut">현재: ${cur ? esc(cur) : '비어 있음'}</div>
    <div class="pick">${opts.map(v => { if (/!$/.test(v)) { const st2 = (shiftChip(v).match(/style="([^"]*)"/) || [, ''])[1]; return `<button data-pick="${esc(v)}" class="${v === cur ? 'sel' : ''}" style="${st2}">${esc(v.replace(/!$/, ''))} 필수</button>`; } const sty = (shiftChip(v).match(/style="([^"]*)"/) || [, '--s:0%'])[1]; return `<button data-pick="${esc(v)}" class="${v === cur ? 'sel' : ''}" style="${sty};background:hsl(var(--h,0) var(--s,0%) var(--cl));color:hsl(var(--h,0) calc(var(--s,0%)*.8) var(--cd))">${esc(v)}</button>`; }).join('')}<button data-pick="" class="${cur ? '' : 'sel'}">비우기</button></div>
    <label class="f">직접 입력 (예: 12~20)</label><div class="row"><input type="text" id="cv" placeholder="12~20 또는 휴무명" value="${opts.includes(cur) ? '' : esc(cur)}"><button class="btn pri" id="cvOk">적용</button></div>

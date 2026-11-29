@@ -1,6 +1,6 @@
 {
  "updated": "2026.11.29",
- "appVersion": "2026.11.27-9",
+ "appVersion": "2026.11.29-1",
  "config": {
   "store": "가로수길점",
   "hours": {
@@ -71,11 +71,7 @@
   "shiftPresets": [
    "11~20",
    "11~20!",
-   "10~20",
-   "13~18",
-   "10~17",
-   "11~17",
-   "11~13"
+   "12~16"
   ],
   "absences": [
    "휴",
@@ -1159,7 +1155,38 @@
     }
    ]
   },
-  "visitSheet": "https://docs.google.com/spreadsheets/d/16v41KzeeFpbQl5KNVyLsw5NhSuKJerpi-qbRmG2_tiM/edit?gid=0#gid=0"
+  "visitSheet": "https://docs.google.com/spreadsheets/d/16v41KzeeFpbQl5KNVyLsw5NhSuKJerpi-qbRmG2_tiM/edit?gid=0#gid=0",
+  "shiftColorOrder": [
+   "11~20",
+   "10~20",
+   "13~18",
+   "10~17",
+   "11~17",
+   "11~13",
+   "12~16"
+  ],
+  "shiftRetired": [
+   {
+    "v": "10~20",
+    "last": "2026-11"
+   },
+   {
+    "v": "13~18",
+    "last": "2026-11"
+   },
+   {
+    "v": "10~17",
+    "last": "2026-11"
+   },
+   {
+    "v": "11~17",
+    "last": "2026-11"
+   },
+   {
+    "v": "11~13",
+    "last": "2026-11"
+   }
+  ]
  },
  "months": {
   "2026-11": {
