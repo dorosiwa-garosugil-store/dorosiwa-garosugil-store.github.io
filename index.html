@@ -299,7 +299,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-5';
+const APP_VER = '2026.11.29-6';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1050,6 +1050,7 @@ function vPDetail() {
   h += sec('특징', (i.feat || []).length ? (i.feat.map(f => `<div class="rb-li" style="color:inherit">${esc(f)}</div>`).join('')) : '');
   h += sec('같은 라인 하의', i.line ? `<div style="font-weight:650">${esc(i.line)}</div>` : '');
   h += sec('컬러 · 사이즈', (p.colors.length || p.sizes.length) ? `${p.colors.length ? `<div style="font-size:13.5px;line-height:1.7"><span class="mut">컬러</span> ${p.colors.map(esc).join(' · ')}</div>` : ''}${p.sizes.length ? `<div style="font-size:13.5px;line-height:1.7"><span class="mut">사이즈</span> ${p.sizes.map(esc).join(' · ')}</div>` : ''}` : '');
+  if (i.manLink) h += `<button class="card row" style="width:100%;text-align:left;padding:12px 14px" data-act="manOpen" data-v="${esc(i.manLink.v)}"><b class="grow" style="font-size:14px">📖 ${esc(i.manLink.label)}</b><span class="mut">›</span></button>`;
   { const RK = {g:['👍', '좋은 점'], b:['🤔', '아쉬운 점'], s:['📏', '사이즈'], r:['🙋', '추천'], n:['💡', '참고']}, rv = i.review || [];
     h += sec('스탭 착용 후기', rv.length ? ['g', 'b', 's', 'r', 'n'].map(k => { const l = rv.filter(x => x.k === k); return l.length ? `<div style="margin-bottom:8px"><div style="font-size:12px;font-weight:700;margin-bottom:2px">${RK[k][0]} ${RK[k][1]}</div>${l.map(x => `<div class="rb-li" style="color:inherit;font-size:13.5px;line-height:1.6">${esc(x.t)}</div>`).join('')}</div>` : ''; }).join('') : ''); }
   h += sec('진열 위치', i.display ? `<div style="font-weight:650">${esc(i.display)}</div>` : '');
@@ -2021,7 +2022,7 @@ document.addEventListener('click', async e => {
     case 'repQ': [LG.rep.from, LG.rep.to] = repRange(v); repLoad(); return;
     case 'repGo': LG.rep.from = $('rFrom').value || LG.rep.from; LG.rep.to = $('rTo').value || LG.rep.to; repLoad(); return;
     case 'repCopy': repCopy(); return;
-    case 'manOpen': { const m = (C().manuals || []).find(x => x.id === v); if (m) { manMark(m); viewer(m); const q = S.tab === 'manual' && (S.manQ || '').trim().toLowerCase(); if (q) setTimeout(() => document.querySelectorAll('#viewer details').forEach(d => { if (d.textContent.toLowerCase().includes(q)) d.open = true; }), 30); if (S.tab === 'manual') { const el = $('manList'); if (el) el.innerHTML = manListHtml(); } } return; }
+    case 'manOpen': { const [mid, msec] = v.split('|'), m = (C().manuals || []).find(x => x.id === mid); if (m) { manMark(m); viewer(m); const q = S.tab === 'manual' && (S.manQ || '').trim().toLowerCase(); if (q) setTimeout(() => document.querySelectorAll('#viewer details').forEach(d => { if (d.textContent.toLowerCase().includes(q)) d.open = true; }), 30); if (msec) setTimeout(() => { const d = [...document.querySelectorAll('#viewer details')].find(x => (x.querySelector('summary') || {}).textContent.includes(msec)); if (d) { d.open = true; d.scrollIntoView({block:'start'}); } }, 40); if (S.tab === 'manual') { const el = $('manList'); if (el) el.innerHTML = manListHtml(); } } return; }
     case 'go': if (v === 'ckhist') CKH.data = null; if (v === 'todo') tdLoad(); if (v === 'log') { LG.date = T.date; LG.day = null; LG.err = ''; LG.draft = null; } S.tab = v; scrollTo(0, 0); break;
     case 'myMonth': S.tab = 'month'; S.mView = 'mine'; scrollTo(0, 0); break;
     case 'mMove': { const ks = monthKeys(); S.month = ks[ks.indexOf(S.month) + +v] || S.month; break; }
