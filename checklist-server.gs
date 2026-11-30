@@ -450,7 +450,7 @@ function daolMany_(paths) {   // 여러 건 동시에 (영수증 상세)
     const next = []; let wait = 0;
     rs.forEach(function (r, k) { const i = todo[k], c = r.getResponseCode();
       if (c === 200) out[i] = JSON.parse(r.getContentText());
-      else if (c === 404) out[i] = null;
+      else if (c === 404 || c === 409) out[i] = null;
       else if (c === 401) { force = true; next.push(i); }
       else if (c === 429) { wait = Math.max(wait, +(r.getHeaders()['Retry-After'] || 2)); next.push(i); }
       else throw Error('다울포스 오류 ' + c); });
@@ -535,6 +535,7 @@ function pos_(q) {
   try {
     if (k === 'inv') return posInv_();
     if (k === 'in') return posIn_(q.days);
+    if (k === 'mv') return posMv_(q);
     if (k === 'top' || k === 'sales') {
       if (k === 'sales') { const key = P.getProperty('SALES_KEY'); if (!key) throw Error('NO_SALES_KEY'); if (String(q.key || '') !== key) throw Error('BAD_SALES_KEY'); }
       const r = posRange_(q), pr = daolProducts_(), tot = {};
@@ -550,6 +551,15 @@ function pos_(q) {
     const m = String(e.message || e);
     return {ok: false, error: m, code: /^(NO_DAOL_KEY|NO_SALES_KEY|BAD_SALES_KEY)$/.test(m) ? m : ''};
   }
+}
+
+function posMv_(q) {   // 바코드 여러 개의 재고 변동 내역 (판매·입고·조정 시각) — 수량 상이 신고 이후 변화 계산용
+  const from = date_(q.from), to = kdate_(), bs = String(q.bs || '').split(',').filter(function (b) { return /^\d{6,20}$/.test(b); }).slice(0, 150);
+  if (kshift_(from, 60) < to) throw Error('기간 오류 (최대 60일)');
+  const ck = 'DAOL_MV_' + from + '_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bs.join(','))), hit = bigGet_(ck); if (hit) return hit;
+  const res = daolMany_(bs.map(function (b) { return '/v1/stock-movements?barcode=' + encodeURIComponent(b) + '&from=' + from + '&to=' + to; })), out = {};
+  bs.forEach(function (b, i) { const j = res[i]; out[b] = ((j && j.items) || []).map(function (m) { return [String(m.occurredAt || ''), m.type, m.quantityChange == null ? null : dnum_(m.quantityChange)]; }); });
+  const o = {ok: true, from: from, mv: out}; bigPut_(ck, o, 300); return o;
 }
 /* 연결 테스트: Apps Script 편집기에서 이 함수를 선택하고 ▶ 실행 → 아래 '실행 로그'에 결과 */
 function testDaol() {
