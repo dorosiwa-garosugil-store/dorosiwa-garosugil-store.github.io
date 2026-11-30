@@ -39,7 +39,7 @@ GitHub Pages로 서비스되는 정적 사이트. 주소: https://dorosiwa-garos
 - 근무시간 선택지(11/29): shiftPresets = 지금 쓰는 것(11~20, 11~20!, 12~16). shiftRetired [{v, last:'YYYY-MM'}] = 뺀 선택지(10~20·13~18·10~17·11~17·11~13, last 2026-11) → 그 달까지만 선택지·범례에 보이고 기록은 그대로(presetsFor). 색은 shiftColorOrder 순서로 고정(빼도 옛 기록 색 안 바뀜)
 - months["YYYY-MM"][직원이름][날짜] = "11~20" | "11~20!"(끝에 ! = 필수 출근, 진한 색 칩, shiftPresets에 있음) | "휴" | "요청휴무" | "연차" ...
 - daily["YYYY-MM-DD"] = { published: true, assign: { 직원이름: [open시부터 1시간 단위 포지션, 근무 외는 null] } }
-- notices = [{ id, title, body, pinned, date: "YYYY-MM-DD", images?: ["manual/01.jpg", ...] }] (images = 자료 보기 뷰어로 보여줄 사진, 저장소에 파일로 올림)
+- notices = [{ id, title, body, pinned, date: "YYYY-MM-DD", until?: "YYYY-MM-DD"(그날까지만 보임 — 지나면 직원에겐 숨김·빨간 점·고정 풀림, 관리자는 '⏹ 종료됨'으로 맨 아래), images?: ["manual/01.jpg", ...] }] (11/30 n-20261130-event1201 온라인 이벤트 12/1~12/8, 가격표 manual/event-1201-price.jpg) (images = 자료 보기 뷰어로 보여줄 사진, 저장소에 파일로 올림)
 - 공지 읽음 표시는 각 기기 localStorage(dsh_readNotices)에 공지 id(수정된 공지는 id@ed)로 저장 → 새 공지는 새 id로 만들어야 빨간 점이 뜸. 공지·할 일을 수정하면 ed(수정 표시, 아무 새 값)를 바꿔야 다시 빨간 점 + '수정됨' (사이트 수정은 자동, Claude가 내용 고칠 때도 ed를 새 값으로)
 
 ## 올리기 전 허락 (11/30 사장님)
