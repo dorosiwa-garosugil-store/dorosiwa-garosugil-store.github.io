@@ -106,6 +106,7 @@ nav .on{color:var(--ink)}
 .open{display:flex!important}
 .sheet .in{background:var(--card);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + var(--sb));max-height:86vh;overflow:auto}
 .sheet h2{margin:0 0 4px;font-size:17px}
+.sheetX{position:sticky;top:0;float:right;z-index:3;width:34px;height:34px;margin:-4px -4px 4px 8px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .pick button{padding:12px 4px;border-radius:11px;background:var(--soft);font-weight:650}
 .pick button.sel{outline:2.5px solid var(--ink);outline-offset:1px}
@@ -300,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-16';
+const APP_VER = '2026.11.30-17';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -473,7 +474,7 @@ async function adminLogout() {
 let tt;
 function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = 'toast', err ? 3500 : 1800); }
 let onClose = null;
-function sheet(html, close) { $('sheetIn').innerHTML = html; $('sheet').classList.add('open'); $('scrim').classList.add('open'); onClose = close || null; }
+function sheet(html, close) { $('sheetIn').innerHTML = '<button class="sheetX" id="sheetX" aria-label="닫기">✕</button>' + html; $('sheetX').onclick = closeSheet; $('sheetIn').scrollTop = 0; $('sheet').classList.add('open'); $('scrim').classList.add('open'); onClose = close || null; }
 function closeSheet() { $('sheet').classList.remove('open'); $('scrim').classList.remove('open'); const f = onClose; onClose = null; f && f(); }
 $('scrim').onclick = closeSheet;
 function ask(text, ok, danger) {
