@@ -300,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.29-10';
+const APP_VER = '2026.11.30-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -507,7 +507,9 @@ const ICON = {
   stock:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
   consult:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/>',
   vmd:'<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>',
-  dp:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'
+  dp:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  top:'<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
+  sales:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/>'
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const todoSub = () => { const n = idleItems().length, d = idleItems().filter(i => CK.checks[i.id] && CK.date === T.date).length, u = tdUnreadCount(), k = allTodos().length; return u ? `새 소식 ${u}건 · 한가할 때 ${d}/${n}` : `한가할 때 ${d}/${n}${k ? ` · 할 일 ${k}건` : ''}`; };
@@ -539,9 +541,14 @@ function vToday() {
     ['todo', '해야 할 일', todoSub(), 'go:todo'],
     ['consult', '방문 예약', csSub(), 'go:consult'],
     ['vmd', 'VMD', '매장 지도 · 진열 위치', 'go:vmd'],
-    ['dp', 'DP · 로스 관리', dpSub(), 'go:dp']
+    ['dp', 'DP · 로스 관리', dpSub(), 'go:dp'],
+    ['top', '판매 TOP', '많이 팔린 제품 · 오늘 · 7일 · 30일', 'go:top'],
+    ...(admin() ? [['sales', '매출 조회', '관리자 전용 · 일별 매출 · 결제수단', 'go:sales']] : [])
   ];
   h += `<div class="hub">${tiles.map(([k, t, sub, act]) => { const [a, v] = act.split(':'); return `<button class="tile ${act ? '' : 'off'}" ${act ? `data-act="${a}" ${v ? `data-v="${v}"` : ''}` : 'disabled'}>${k === 'notice' && unreadCount() ? `<span class="tdot">${unreadCount()}</span>` : ''}${k === 'guide' && manUnread() ? `<span class="tdot">${manUnread()}</span>` : ''}${k === 'todo' && tdUnreadCount() ? `<span class="tdot">${tdUnreadCount()}</span>` : ''}${k === 'dp' && admin() && lsWait() ? `<span class="tdot">${lsWait()}</span>` : ''}${k === 'consult' && csToday().length ? `<span class="tdot">${csToday().length}</span>` : ''}${ico(k)}<b>${t}</b><small>${sub}</small></button>`; }).join('')}</div>`;
+  inLoad();
+  if (IN.data && IN.data.list.some(x => x.date === T.date) && !PR.data && !PR.loading) prLoad();
+  { const g = IN.data ? inGroups(IN.data.list)[T.date] : null; if (g) { const n = Object.values(g).reduce((a, p) => a + Object.values(p).reduce((x, y) => x + y, 0), 0); h += `<button class="card row" style="width:100%;text-align:left;border:1.5px solid #2fa36b55" data-act="inGo"><span class="grow"><span class="mut">오늘 입고</span><br><b>📦 ${esc(Object.keys(g).slice(0, 2).join(', '))}${Object.keys(g).length > 2 ? ` 외 ${Object.keys(g).length - 2}종` : ''} · ${n}개</b></span><span class="mut">›</span></button>`; } }
   const pin = sortedNotices()[0];
   if (pin) h += `<button class="card row" style="width:100%;text-align:left" data-act="go" data-v="notice"><span class="grow"><span class="mut">공지</span><br><b>${pin.pinned ? '📌 ' : ''}${esc(pin.title)}</b></span><span class="mut">›</span></button>`;
   return h;
@@ -999,7 +1006,7 @@ async function prLoad() {
   if (PR.loading) return; PR.loading = true; PR.err = '';
   try { const r = await fetch('products.json?v=' + APP_VER + '&t=' + Date.now()); if (!r.ok) throw Error(r.status); PR.data = await r.json(); }
   catch (e) { PR.err = '제품 목록을 불러오지 못했어요.'; }
-  finally { PR.loading = false; if (S.tab === 'product' || S.tab === 'stock' || S.tab === 'pdetail' || S.tab === 'vmd' || S.tab === 'dp') render(); }
+  finally { PR.loading = false; if (S.tab === 'today' || S.tab === 'top' || S.tab === 'product' || S.tab === 'stock' || S.tab === 'pdetail' || S.tab === 'vmd' || S.tab === 'dp') render(); }
 }
 const won = n => n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR');
 const TYPES = ['둥근', '벌어진', '처진', '퍼진', '종모양', '비대칭', 'AA·A'];
@@ -1040,7 +1047,7 @@ function vPDetail() {
   const p = PR.data.items.find(x => x.id === PR.open); if (!p) { S.tab = 'product'; return vProduct(); }
   const i = p.info || {}, pr = i.price || {}, cat = PR.data.categories.find(c => c.id === p.cat);
   const sec = (t, body) => body ? `<div class="card" style="padding:12px 14px"><div class="mut" style="font-weight:700;font-size:12px;margin-bottom:7px">${t}</div>${body}</div>` : '';
-  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="${PR.from || 'product'}">‹ ${PR.from === 'vmd' ? '매장 지도' : '판매 제품'}</button><span class="mut" style="margin-left:8px">${esc(cat ? cat.name : '')}</span></div>`;
+  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="${PR.from || 'product'}">‹ ${PR.from === 'vmd' ? '매장 지도' : PR.from === 'top' ? '판매 TOP' : '판매 제품'}</button><span class="mut" style="margin-left:8px">${esc(cat ? cat.name : '')}</span></div>`;
   if (p.images.length) h += `<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none">${p.images.map(src => `<img src="${esc(src)}" alt="" data-act="prImg" data-v="${esc(p.id)}" style="width:132px;height:132px;flex:0 0 132px;object-fit:cover;border-radius:14px;background:#f3f2ef;cursor:pointer">`).join('')}</div>`;
   h += `<div style="font-weight:800;font-size:19px;line-height:1.35;margin:4px 2px">${esc(p.name)}</div>${i.code ? `<div class="mut" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;margin:0 2px 10px">${esc(i.code)}</div>` : ''}`;
   h += sec('💬 세일즈 포인트', i.sales ? `<div style="white-space:pre-wrap;line-height:1.7;font-size:14px">${esc(i.sales)}</div>` : '<div class="mut" style="font-size:13px">준비 중이에요 (매니저 작성 예정)</div>');
@@ -1098,7 +1105,7 @@ function vTodo() {
     return `<div class="card" style="padding:0;overflow:hidden"><div class="row" style="align-items:flex-start">
       <button style="padding:14px 4px 14px 14px" data-act="tdDone" data-v="${esc(n.id)}" aria-label="완료"><span class="ckbox ${done ? 'on' : ''}">${done ? '✓' : ''}</span></button>
       <button class="row grow" style="text-align:left;padding:14px 14px 14px 8px;align-items:flex-start" data-act="tdOpen" data-v="${esc(n.id)}"><div class="grow"><div class="mut" style="font-size:12.5px;font-weight:650;margin-bottom:3px">${esc(n.date ? dLabel(n.date) : '')}${n.ed ? ' · <span style="color:var(--dan)">수정됨</span>' : ''}${cm.length ? ` · 💬 ${cm.length}` : ''}</div>
-        <div class="tt" style="font-size:15px;font-weight:700;${done ? 'color:var(--mut);text-decoration:line-through' : ''}">${un ? '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5383b;margin:0 6px 2px 0;vertical-align:middle"></span>' : ''}${esc(n.title)}</div>${done ? `<div style="color:var(--ok);font-weight:650;font-size:12px;margin-top:3px">✓ ${esc(done.by || '')} · ${tm(done.at)} 완료</div>` : ''}</div><span class="mut" style="font-size:16px">${open ? '⌃' : '⌄'}</span></button></div>
+        <div class="tt" style="font-size:15px;font-weight:700;${done ? 'color:var(--mut);text-decoration:line-through' : ''}">${un ? '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5383b;margin:0 6px 2px 0;vertical-align:middle"></span>' : ''}${esc(n.title)}</div>${!done && inHit(n).length ? `<div style="color:#1f7a4d;background:rgba(47,163,107,.12);border-radius:8px;padding:5px 8px;font-weight:700;font-size:12.5px;margin-top:5px">📦 비슷한 상품 입고됨 — ${inHit(n).slice(0, 3).map(esc).join(', ')}${inHit(n).length > 3 ? ` 외 ${inHit(n).length - 3}` : ''}</div>` : ''}${done ? `<div style="color:var(--ok);font-weight:650;font-size:12px;margin-top:3px">✓ ${esc(done.by || '')} · ${tm(done.at)} 완료</div>` : ''}</div><span class="mut" style="font-size:16px">${open ? '⌃' : '⌄'}</span></button></div>
       ${open ? `<div style="padding:0 14px 14px"><div class="bd" style="margin-top:0;white-space:pre-wrap;line-height:1.7;font-size:14px">${esc(n.body || '')}</div>${adm && !n.auto ? `<button class="btn sm" style="margin-top:10px" data-act="tdEdit" data-v="${esc(n.id)}">수정</button>` : ''}
         <div style="border-top:1px solid var(--edge);margin-top:14px;padding-top:10px"><div class="mut" style="font-weight:650;margin-bottom:6px">댓글 ${cm.length}</div>
         ${cm.map(c => `<div style="padding:7px 0;border-bottom:1px solid var(--edge)"><div class="row" style="font-size:12px"><b class="grow">${esc(c.by || '')} <span class="mut" style="font-weight:500">${tm(c.at)}</span></b>${(c.by === S.me || adm) ? `<button class="link" style="font-size:12px" data-act="tdDelC" data-v="${esc(n.id)}|${esc(c.id)}">삭제</button>` : ''}</div><div style="white-space:pre-wrap;font-size:13.5px;line-height:1.55;margin-top:2px">${esc(c.text)}</div></div>`).join('')}
@@ -1116,7 +1123,7 @@ async function tdLoad() {
 }
 const tdSeenMap = () => ls.get('todoSeen', {});
 const tdDue = n => !!n.date && n.date <= T.date && !(TD.data[n.id] || {}).done;
-const tdUnread = n => { const m = tdSeenMap(), x = TD.data[n.id] || {}, c = (x.comments || []).length; return tdDue(n) || ((n.id in m) && c > m[n.id]) || (!x.done && n.ed && (n.id in m) && m['@' + n.id] !== n.ed); };
+const tdUnread = n => { const m = tdSeenMap(), x = TD.data[n.id] || {}, c = (x.comments || []).length; return (!x.done && inHit(n).length > 0) || tdDue(n) || ((n.id in m) && c > m[n.id]) || (!x.done && n.ed && (n.id in m) && m['@' + n.id] !== n.ed); };
 const tdUnreadCount = () => allTodos().filter(tdUnread).length;
 function tdSeen(n) { const m = tdSeenMap(), c = ((TD.data[n.id] || {}).comments || []).length; if (m[n.id] !== c || (n.ed && m['@' + n.id] !== n.ed)) { m[n.id] = c; if (n.ed) m['@' + n.id] = n.ed; ls.set('todoSeen', m); } }
 async function tdPost(body) {
@@ -1177,21 +1184,33 @@ const pName = pid => { const p = PR.data && PR.data.items.find(x => x.id === pid
 function locSummary(pid) { const l = [...new Set(stockOf(pid).map(s => s.loc.replace(/\(\d+\)$/, '')))].sort(); return l.length > 3 ? `${l[0]} ~ ${l[l.length - 1]}` : l.join(', '); }
 function skHit(s, q) { if (!q) return true; return (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
 /* 재고 수량: 기준 = stock-qty.json (다울포스 엑셀) / 직원 수정 = 서버 '재고 수량' 시트 (기준 시각 이후 수정만 반영) */
-const QT = {base:null, over:{}, loading:false, at:0, err:'', log:null, logLoading:false};
+const QT = {base:null, over:{}, loading:false, at:0, err:'', log:null, logLoading:false, pos:null, posErr:''};
 async function qtLoad(force) {
   if (QT.loading) return; if (!force && QT.base && Date.now() - QT.at < 20000) return;
   QT.loading = true;
   try {
     if (!QT.base) { const r = await fetch('stock-qty.json?v=' + APP_VER + '&t=' + Date.now()); if (r.ok) QT.base = await r.json(); }
-    if (ckUrl()) { const r = await fetch(ckUrl() + '?qty=1&t=' + Date.now()); const j = await r.json(); if (j.ok) QT.over = j.q || {}; }
+    if (ckUrl()) {
+      const [a, b] = await Promise.all([fetch(ckUrl() + '?qty=1&t=' + Date.now()).then(r => r.json()).catch(() => ({})), fetch(ckUrl() + '?pos=inv&t=' + Date.now()).then(r => r.json()).catch(() => ({}))]);
+      if (a.ok) QT.over = a.q || {};
+      if (b.ok) { const map = {}, nm = {}; b.items.forEach(([bc, q, n, sp]) => { map[bc] = q; nm[bc] = [n, sp]; }); QT.pos = {asof:b.asof, at:Date.now(), map, nm}; QT.posErr = ''; QT.xi = null; }
+      else if (b.error && b.code !== 'NO_DAOL_KEY' && b.error !== '요청 오류') QT.posErr = b.error;
+    }
     QT.err = '';
   } catch (e) { QT.err = '수량을 불러오지 못했어요.'; }
   finally { QT.at = Date.now(); QT.loading = false; if ((S.tab === 'stock' || S.tab === 'product' || S.tab === 'rcpt') && !typing()) render(); }
 }
-const qtItems = () => (QT.base && QT.base.items) || [];
+const qtItems = () => {   // 기준 엑셀 + (포스 연동 시) 엑셀에 없는 새 바코드
+  const base = (QT.base && QT.base.items) || []; if (!QT.pos) return base;
+  if (!QT.xi || QT.xi.at !== QT.pos.at) { const have = new Set(base.map(i => i.b)), x = Object.keys(QT.pos.map).filter(b => !have.has(b) && QT.pos.map[b] > 0 && QT.pos.nm[b][0]).map(b => ({b, q:QT.pos.map[b], name:QT.pos.nm[b][0], c:QT.pos.nm[b][1] || '', s:''})); QT.xi = {at:QT.pos.at, list:base.concat(x)}; }
+  return QT.xi.list;
+};
+const posOn = () => !!QT.pos;
+const posTime = () => QT.pos ? new Date(QT.pos.asof).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', hour12:false}) : '';
 const qtAsOf = () => QT.base ? new Date(QT.base.asof).getTime() : 0;
-function qtOf(it) { const o = QT.over[it.b]; return o && new Date(o.at).getTime() > qtAsOf() ? {qty:o.qty, by:o.by, at:o.at} : {qty:it.q}; }
+function qtOf(it) { if (QT.pos && it.b in QT.pos.map) return {qty:QT.pos.map[it.b], pos:true}; const o = QT.over[it.b]; return o && new Date(o.at).getTime() > qtAsOf() ? {qty:o.qty, by:o.by, at:o.at} : {qty:it.q}; }
 async function dpQtyPend(p) {   // Claude 준비 묶음의 판매 재고 수량 더하기·빼기 (영수증 번호 'C-bid'로 한 번만)
+  if (QT.pos) return;   // 포스 연동 중이면 포스 수량이 기준
   while (QT.loading) await new Promise(r => setTimeout(r, 200));
   await qtLoad(true); if (!qtItems().length) throw Error('재고 수량을 불러오지 못했어요');
   const items = p.qty.map(x => { const it = qtItems().find(i => i.b === x.b); if (!it) return null; const cur = qtOf(it).qty; return {barcode:x.b, qty:cur + (+x.d), prev:cur, name:x.name || '', spec:x.spec || ''}; }).filter(Boolean);
@@ -1222,6 +1241,9 @@ function qtChip(it, label) {
 function qtSumBadge(pid) { const s = qtSum(pid); if (!s) return ''; return `<span style="font-size:12px;font-weight:700;white-space:nowrap">재고 ${s.t}</span>${s.z ? `<span class="qbad qz">품절 ${s.z}</span>` : ''}${s.l ? `<span class="qbad ql">부족 ${s.l}</span>` : ''}`; }
 function qtEditSheet(b) {
   const it = qtItems().find(i => i.b === b); if (!it) return;
+  if (QT.pos) { const [nm, sp] = qtLabel(it), locs = it.pid ? (D.stock || []).filter(s => s.pid === it.pid && s.size === it.s && s.colors.includes(it.c)).map(s => s.loc) : [];
+    sheet(`<h2>${esc(nm)}</h2><div class="mut">${esc(sp)}${locs.length ? ` · 📍 ${locs.map(esc).join(', ')}` : ''}</div><div style="font-size:30px;font-weight:800;text-align:center;margin:16px 0 4px">${qtOf(it).qty}개</div><div class="mut" style="text-align:center;font-size:12.5px">포스(다울포스) 실시간 수량 · ${posTime()} 기준<br>포스에서 팔리면 자동으로 줄어요. 실제 수량과 다르면 매니저에게 알려 주세요.</div><div class="mut" style="text-align:center;font-size:11px;margin-top:6px">바코드 ${esc(b)}</div><button class="btn" style="width:100%;margin-top:14px" id="qc">닫기</button>`);
+    $('qc').onclick = closeSheet; return; }
   if (!ckUrl()) { toast('서버 연결 후 수정할 수 있어요', true); return; }
   if (needName()) return;
   const cur = qtOf(it), name = it.pid ? pName(it.pid) : it.name, spec = [it.c, it.s].filter(Boolean).join(' · ');
@@ -1283,6 +1305,91 @@ function skList() {
   }
   return h || `<div class="card empty">${low ? '품절·부족 상품이 없어요.' : '찾는 제품이 없어요.'}</div>`;
 }
+
+/* ───────── 다울포스: 최근 입고 · 판매 TOP · 매출 (서버 ?pos=…) ───────── */
+const IN = {data:null, loading:false, at:0, open:false};
+async function inLoad(force) {
+  if (!ckUrl() || IN.loading || (!force && IN.at && Date.now() - IN.at < 300000)) return; IN.loading = true;
+  try { const j = await (await fetch(ckUrl() + '?pos=in&days=7&t=' + Date.now())).json(); IN.data = j.ok ? j : null; } catch (e) {}
+  finally { IN.loading = false; IN.at = Date.now(); if (['stock', 'today', 'todo'].includes(S.tab) && !typing()) render(); }
+}
+const baseByB = b => ((QT.base && QT.base.items) || []).find(i => i.b === b);
+function inLabel(l) { const it = baseByB(l[0]); return it ? [it.pid ? pName(it.pid) : it.name, [it.c, it.s].filter(Boolean).join(' · ')] : [l[2] || l[0], l[3] || '']; }
+function inGroups(list) {   // 날짜 → 제품 → 옵션
+  const g = {}; (list || []).filter(st => !st.refund).forEach(st => st.lines.forEach(l => { if (l[1] <= 0) return; const [nm, sp] = inLabel(l), d = (g[st.date] = g[st.date] || {}), p = (d[nm] = d[nm] || {}); p[sp] = (p[sp] || 0) + l[1]; }));
+  return g;
+}
+function inCard() {
+  inLoad(); if (!IN.data) return '';
+  const g = inGroups(IN.data.list), ds = Object.keys(g).sort().reverse(); if (!ds.length) return `<div class="mut" style="font-size:12px;margin:0 2px 8px">📦 최근 7일 입고 없음</div>`;
+  const cnt = d => Object.values(g[d]).reduce((a, p) => a + Object.values(p).reduce((x, y) => x + y, 0), 0);
+  return `<details class="card" style="padding:10px 14px" ${IN.open ? 'open' : ''} ontoggle="IN.open=this.open"><summary style="font-weight:750;cursor:pointer">📦 최근 입고 <span class="mut" style="font-weight:500;font-size:12.5px">7일 · ${ds.map(d => `${+d.slice(5, 7)}/${+d.slice(8)} ${cnt(d)}개`).slice(0, 3).join(' · ')}</span></summary>
+    ${ds.map(d => `<div style="font-weight:750;font-size:13px;margin:10px 0 4px">${dLabel(d)}${d === T.date ? ' <span style="color:#1f7a4d">오늘</span>' : ''}</div>${Object.entries(g[d]).map(([nm, ops]) => `<div style="padding:5px 0;border-top:1px solid var(--edge)"><div style="font-size:13.5px;font-weight:650">${esc(nm)}</div><div class="mut" style="font-size:12px;line-height:1.6">${Object.entries(ops).map(([sp, q]) => `${esc(sp || '-')} <b style="color:var(--ink)">${q}</b>`).join(' · ')}</div></div>`).join('')}`).join('')}</details>`;
+}
+const normK = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+function inHit(n) {   // 할 일 watch:[키워드] 와 최근 입고 상품 이름이 맞으면
+  if (!n.watch || !n.watch.length) return []; inLoad(); if (!IN.data) return [];
+  const since = n.watchFrom || '', out = new Set();
+  IN.data.list.forEach(st => { if (st.refund || st.date < since) return; st.lines.forEach(l => { const [nm, sp] = inLabel(l), t = normK(nm + sp + l[2] + l[3]); if (n.watch.some(w => t.includes(normK(w)))) out.add(`${+st.date.slice(5, 7)}/${+st.date.slice(8)} ${nm}${sp ? ' ' + sp : ''}`); }); });
+  return [...out];
+}
+const TP = {range:'today', data:{}, loading:false};
+const rangeOf = r => r === 'today' ? [T.date, T.date] : r === 'yday' ? [addDays(T.date, -1), addDays(T.date, -1)] : r === '7' ? [addDays(T.date, -6), T.date] : r === '30' ? [addDays(T.date, -29), T.date]
+  : r === 'month' ? [T.date.slice(0, 8) + '01', T.date] : (() => { const f = addDays(T.date.slice(0, 8) + '01', -1); return [f.slice(0, 8) + '01', f]; })();
+async function posFetch(kind, st, key) {
+  if (!ckUrl() || st.loading) return; st.loading = true; st.err = ''; render();
+  const [f, t] = rangeOf(st.range), k = st.range;
+  try {
+    for (let i = 0; i < 12; i++) {
+      const j = await (await fetch(`${ckUrl()}?pos=${kind}&from=${f}&to=${t}${key ? '&key=' + encodeURIComponent(key) : ''}&t=${Date.now()}`)).json();
+      if (!j.ok) { st.err = j.code || j.error; break; }
+      st.data[k] = {...j, at:Date.now()}; if (!j.pending) break; render();
+    }
+  } catch (e) { st.err = '불러오지 못했어요. 잠시 후 다시 눌러 주세요.'; }
+  finally { st.loading = false; if (S.tab === 'top' || S.tab === 'sales') render(); }
+}
+const posErrMsg = e => e === 'NO_DAOL_KEY' ? '다울포스 연결 준비 중이에요. (서버에 키 등록 필요)' : e === '요청 오류' || e === '날짜 오류' ? '서버 코드 새 버전 배포가 필요해요.' : esc(e);
+function rangeSeg(st, act, opts) { return `<div class="seg" style="margin-bottom:10px">${opts.map(([k, l]) => `<button data-act="${act}" data-v="${k}" class="${st.range === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; }
+function vTop() {
+  if (!QT.base && !QT.loading) qtLoad(); if (!PR.data && !PR.loading) prLoad();
+  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">판매 TOP</b><button class="pill" data-act="tpRe">↻</button></div>`;
+  h += rangeSeg(TP, 'tpR', [['today', '오늘'], ['yday', '어제'], ['7', '7일'], ['30', '30일']]);
+  const d = TP.data[TP.range]; if (!d || Date.now() - d.at > 180000) { if (!TP.loading && !TP.err) setTimeout(() => posFetch('top', TP), 0); }
+  if (TP.err) return h + `<div class="card empty">${posErrMsg(TP.err)}</div>`;
+  if (!d) return h + `<div class="card empty">불러오는 중…</div>`;
+  const g = {};
+  d.items.forEach(l => { const it = baseByB(l[0]), key = it && it.pid ? 'p:' + it.pid : 'n:' + (it ? it.name : l[2] || l[0]), nm = it && it.pid ? pName(it.pid) : (it ? it.name : l[2] || l[0]), sp = it ? [it.c, it.s].filter(Boolean).join(' ') : l[3] || '';
+    const x = (g[key] = g[key] || {nm, pid:it && it.pid, q:0, ops:[]}); x.q += l[1]; x.ops.push([sp, l[1]]); });
+  const list = Object.values(g).sort((a, b) => b.q - a.q).slice(0, 30);
+  h += `<div class="mut" style="font-size:12px;margin:0 2px 8px">${d.from === d.to ? dLabel(d.from) : `${dLabel(d.from)} ~ ${dLabel(d.to)}`} · 판매 수량 기준 (반품 빼고)${d.pending ? ` · <span style="color:#b86e00">지난 기록 정리 중… ${d.pending}일 남음</span>` : ''}${TP.loading ? ' · 불러오는 중…' : ''}</div>`;
+  if (!list.length) return h + `<div class="card empty">판매 기록이 없어요.</div>`;
+  h += list.map((x, i) => { const p = x.pid && PR.data && PR.data.items.find(y => y.id === x.pid), img = p && p.images[0];
+    return `<${x.pid ? `button data-act="tpOpen" data-v="${esc(x.pid)}"` : 'div'} class="card row" style="width:100%;text-align:left;gap:10px;padding:10px 12px;align-items:flex-start"><b style="width:24px;text-align:center;font-size:${i < 3 ? 18 : 14}px;color:${i < 3 ? 'var(--dan)' : 'var(--mut)'};padding-top:2px">${i + 1}</b>${img ? `<img src="${esc(img)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex:0 0 44px" loading="lazy">` : ''}<div class="grow" style="min-width:0"><div style="font-weight:700;font-size:14px">${esc(x.nm)}</div><div class="mut" style="font-size:12px;line-height:1.55;margin-top:2px">${x.ops.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([sp, q]) => `${esc(sp || '-')} ${q}`).join(' · ')}${x.ops.length > 8 ? ' …' : ''}</div></div><b style="font-size:16px;white-space:nowrap">${x.q}개</b></${x.pid ? 'button' : 'div'}>`; }).join('');
+  return h;
+}
+const SL = {range:'today', data:{}, loading:false};
+const wonS = n => Math.round(n).toLocaleString('ko-KR') + '원';
+function vSales() {
+  if (!admin()) { S.tab = 'today'; return vToday(); }
+  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">매출 조회</b>${ls.get('salesKey', '') ? '<button class="pill" data-act="slRe">↻</button>' : ''}</div>`;
+  const key = ls.get('salesKey', '');
+  if (!key || SL.err === 'BAD_SALES_KEY') return h + `<div class="card"><b>매출 조회 비밀번호</b><div class="mut" style="font-size:12.5px;margin:4px 0 10px">${SL.err === 'BAD_SALES_KEY' ? '<span style="color:var(--dan)">비밀번호가 맞지 않아요.</span> ' : ''}서버(Apps Script) 스크립트 속성 SALES_KEY에 넣은 값이에요. 이 기기에만 저장돼요.</div><input type="password" id="slKey" placeholder="비밀번호" autocomplete="off"><button class="btn pri" style="width:100%;margin-top:10px" data-act="slKey">확인</button></div>`;
+  h += rangeSeg(SL, 'slR', [['today', '오늘'], ['yday', '어제'], ['7', '7일'], ['month', '이번 달'], ['lmonth', '지난 달']]);
+  const d = SL.data[SL.range]; if (!d || Date.now() - d.at > 180000) { if (!SL.loading && !SL.err) setTimeout(() => posFetch('sales', SL, key), 0); }
+  if (SL.err === 'NO_SALES_KEY') return h + `<div class="card empty">서버에 SALES_KEY(매출 조회 비밀번호)가 아직 없어요.</div>`;
+  if (SL.err) return h + `<div class="card empty">${posErrMsg(SL.err)}</div>`;
+  if (!d) return h + `<div class="card empty">불러오는 중…</div>`;
+  const days = d.days || [], sum = k => days.reduce((a, x) => a + (+x[k] || 0), 0), net = sum('net'), n = sum('n'), rn = sum('rn'), rf = sum('rf'), pay = {};
+  days.forEach(x => Object.entries(x.pay || {}).forEach(([k, v]) => pay[k] = (pay[k] || 0) + v));
+  const pt = Object.values(pay).reduce((a, b) => a + Math.max(0, b), 0) || 1;
+  h += `<div class="mut" style="font-size:12px;margin:0 2px 8px">${d.from === d.to ? dLabel(d.from) : `${dLabel(d.from)} ~ ${dLabel(d.to)}`}${d.pending ? ` · <span style="color:#b86e00">정리 중… ${d.pending}일 남음</span>` : ''}${SL.loading ? ' · 불러오는 중…' : ''}</div>`;
+  h += `<div class="card"><div class="mut">순매출 (반품 포함)</div><div style="font-size:28px;font-weight:800;margin:2px 0 8px">${wonS(net)}</div>
+    <div class="row" style="gap:8px;text-align:center">${[['영수증', n + '건'], ['객단가', n ? wonS((net - rf) / n) : '-'], ['반품', rn ? `${rn}건 · ${wonS(Math.abs(rf))}` : '없음']].map(([a, b]) => `<div class="grow" style="background:var(--soft);border-radius:10px;padding:8px 4px"><div class="mut" style="font-size:11.5px">${a}</div><b style="font-size:13.5px">${b}</b></div>`).join('')}</div></div>`;
+  if (Object.keys(pay).length) h += `<div class="card"><h3>결제 수단</h3>${Object.entries(pay).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div style="margin:7px 0"><div class="row" style="font-size:13px"><span class="grow">${esc(k)}</span><b>${wonS(v)}</b></div><div style="height:6px;border-radius:3px;background:var(--soft);margin-top:3px"><div style="height:6px;border-radius:3px;background:var(--ink);width:${Math.max(0, v) / pt * 100}%"></div></div></div>`).join('')}</div>`;
+  if (days.length > 1) h += `<div class="card"><h3>일별</h3>${[...days].reverse().map(x => `<div class="row" style="padding:7px 0;border-top:1px solid var(--edge);font-size:13.5px"><span class="grow">${dLabel(x.date)}</span><span class="mut" style="width:52px;text-align:right">${x.n}건</span><b style="width:110px;text-align:right">${wonS(x.net)}</b></div>`).join('')}</div>`;
+  h += `<div class="mut" style="text-align:center;font-size:11px;margin-top:6px">다울포스 영수증 기준 · 관리자만 보여요</div>`;
+  return h;
+}
 function vStock() {
   if (!PR.data && !PR.loading && !PR.err) prLoad();
   qtLoad();
@@ -1291,13 +1398,15 @@ function vStock() {
   if (!PR.data) return h + `<div class="card empty">${PR.err ? esc(PR.err) : '불러오는 중…'}</div>`;
   h += `<input type="text" id="skQ" value="${esc(SK.q)}" placeholder="제품명 · 위치(SG1-03) · 사이즈 · 컬러 검색" autocomplete="off">`;
   h += `<div class="seg" style="margin-top:10px">${[['prod', '제품별'], ['loc', '위치별 (랙 순서)']].map(([k, l]) => `<button data-act="skMode" data-v="${k}" class="${SK.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  h += `<button class="btn" style="width:100%;margin:2px 0 8px" data-act="rcOpen">🧾 영수증으로 재고 차감</button>`;
+  if (!QT.pos) h += `<button class="btn" style="width:100%;margin:2px 0 8px" data-act="rcOpen">🧾 영수증으로 재고 차감</button>`;
+  else h += `<div class="mut" style="font-size:12px;margin:2px 2px 8px">🟢 포스 실시간 수량 · ${posTime()} 기준 (몇 분마다 자동 갱신)</div>`;
+  h += inCard();
   h += `<div class="row" style="gap:6px;margin:2px 0 6px"><button class="pill ${SK.low ? 'on' : ''}" data-act="skLow">⚠️ 품절·부족만 보기</button><span class="grow"></span><span class="qc qz" style="font-size:11px">0 품절</span><span class="qc ql" style="font-size:11px">1~3 부족</span></div>`;
-  h += `<div class="mut" style="font-size:11.5px;margin:0 2px 4px">SG1-03-05 = 1층 · 3번 랙 · 5단 / (03) = 왼쪽에서 3번째 박스 · 컬러를 누르면 수량 수정${adm ? ' · 위치 코드를 누르면 위치 수정' : ''}</div>`;
-  if (adm) h += `<div class="row" style="gap:6px;margin:4px 0"><button class="btn grow" data-act="skMove">📦 칸 통째로 이동</button><button class="btn grow" data-act="qtLog">📋 수량 수정 기록</button></div><button class="btn" style="width:100%;margin:4px 0" data-act="qtXls">⬇️ 현재 재고 엑셀로 받기</button>`;
+  h += `<div class="mut" style="font-size:11.5px;margin:0 2px 4px">SG1-03-05 = 1층 · 3번 랙 · 5단 / (03) = 왼쪽에서 3번째 박스 · 컬러를 누르면 ${QT.pos ? '수량 확인' : '수량 수정'}${adm ? ' · 위치 코드를 누르면 위치 수정' : ''}</div>`;
+  if (adm) h += `<div class="row" style="gap:6px;margin:4px 0"><button class="btn grow" data-act="skMove">📦 칸 통째로 이동</button>${QT.pos ? '' : '<button class="btn grow" data-act="qtLog">📋 수량 수정 기록</button>'}</div><button class="btn" style="width:100%;margin:4px 0" data-act="qtXls">⬇️ 현재 재고 엑셀로 받기</button>`;
   if (QT.err) h += `<div class="warn">${esc(QT.err)}</div>`;
   h += `<div id="sklist">${skList()}</div>`;
-  h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">위치: 상품 안내서 (2026-11-13) · 수량: ${QT.base ? esc(QT.base.src) : '불러오는 중'} + 이후 직원 수정</div>`;
+  h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">위치: 상품 안내서 (2026-11-13) · 수량: ${QT.pos ? `다울포스 실시간 (${posTime()})` : (QT.base ? esc(QT.base.src) + ' + 이후 직원 수정' : '불러오는 중')}</div>`;
   return h;
 }
 function stockSheet(s, pid) {
@@ -1953,7 +2062,7 @@ function render() {
   $('bars').innerHTML = bars;
   if (!S.ready && !D.config) { $('view').innerHTML = `<div class="card empty">${S.offline ? '로그인이 필요해요.' : '불러오는 중…'}</div>`; return; }
   const tbl = $('mtbl') || $('dtbl'), keep = tbl ? [tbl.id, tbl.scrollLeft, tbl.scrollTop] : null;
-  $('view').innerHTML = ({today:vToday, month:vMonth, daily:vDaily, notice:vNotice, set:vSet, manual:vManual, check:vCheck, ckhist:vCkHist, log:vLog, product:vProduct, todo:vTodo, stock:vStock, qtlog:vQtLog, consult:vConsult, rcpt:vRcpt, pdetail:vPDetail, vmd:vVmd, dp:vDp})[S.tab]();
+  $('view').innerHTML = ({today:vToday, month:vMonth, daily:vDaily, notice:vNotice, set:vSet, manual:vManual, check:vCheck, ckhist:vCkHist, log:vLog, product:vProduct, todo:vTodo, stock:vStock, qtlog:vQtLog, consult:vConsult, rcpt:vRcpt, pdetail:vPDetail, vmd:vVmd, dp:vDp, top:vTop, sales:vSales})[S.tab]();
   $('foot').innerHTML = (D.updated ? '마지막 업데이트 ' + esc(D.updated) : '');
   $('saveBar').style.display = adm && S.dirty ? 'flex' : 'none';
   $('saveBar').innerHTML = `<span class="grow">저장 안 된 변경 ${S.dirty}건</span><button class="btn sm" data-act="discardAll" style="background:transparent;color:inherit;border-color:#fff6">되돌리기</button><button class="btn sm" data-act="saveAll" style="background:var(--rev);color:var(--acc);border:0" ${S.saving ? 'disabled' : ''}>${S.saving ? '저장 중…' : '저장'}</button>`;
@@ -1972,6 +2081,12 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]'); if (!a) return; const v = a.dataset.v;
   switch (a.dataset.act) {
     case 'pickMe': pickMe(); return;
+    case 'inGo': IN.open = true; S.tab = 'stock'; scrollTo(0, 0); break;
+    case 'tpR': TP.range = v; TP.err = ''; break;
+    case 'tpRe': delete TP.data[TP.range]; TP.err = ''; break;
+    case 'slR': SL.range = v; if (SL.err !== 'BAD_SALES_KEY') SL.err = ''; break;
+    case 'slRe': delete SL.data[SL.range]; SL.err = ''; break;
+    case 'slKey': { const k = ($('slKey') || {}).value || ''; if (!k.trim()) { toast('비밀번호를 입력해 주세요', true); return; } ls.set('salesKey', k.trim()); SL.err = ''; SL.data = {}; break; }
     case 'dpZ': DP.open.has(v) ? DP.open.delete(v) : DP.open.add(v); break;
     case 'dpZall': if (v === '1') dpZones(DP.floor).forEach(z => DP.open.add(z.id)); else DP.open.clear(); break;
     case 'guide': S.tab = 'manual'; scrollTo(0, 0); break;
@@ -2035,6 +2150,7 @@ document.addEventListener('click', async e => {
     case 'vmC': PR.cat = v; PR.q = ''; S.tab = 'product'; scrollTo(0, 0); break;
     case 'vmImg': { const z = ((D.config.vmd.floors.find(x => x.id === VM.floor) || {}).zones || []).find(x => x.id === v); if (z) viewer({title:(z.n == null ? '' : z.n + '. ') + z.name, images:z.photo}); return; }
     case 'vmAll': { const f = D.config.vmd.floors.find(x => x.id === VM.floor); if (f) viewer({title:f.name + ' 전체 사진', images:f.all}); return; }
+    case 'tpOpen': PR.open = v; PR.from = 'top'; S.tab = 'pdetail'; scrollTo(0, 0); break;
     case 'prOpen': PR.open = v; PR.from = ''; S.tab = 'pdetail'; scrollTo(0, 0); break;
     case 'prCat': PR.cat = v; break;
     case 'prReload': PR.err = ''; prLoad(); break;

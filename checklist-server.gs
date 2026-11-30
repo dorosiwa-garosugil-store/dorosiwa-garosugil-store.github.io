@@ -8,6 +8,8 @@
    - 도난·불량: 직원 신고(날짜·유형·DP/판매·제품·컬러·사이즈·수량·메모)와 관리자 최종 확인을 시트 '도난·불량' 탭에 저장 (계속 보관)
    - DP 재고·DP 제외: 전 직원이 등록·수정·삭제·제외 (시트 'DP 재고'·'DP 제외' 탭, 수정 기록은 'DP 수정 기록' 탭, 계속 보관)
    - 체험단 방문 명단: 본사 공유 시트(링크)를 읽어 방문 예약에 자동 표시 (전화번호·건강 정보는 보내지 않음, 5분 캐시)
+   - 다울포스 연동 (11/30): 현재고 · 입고 · 판매 TOP(수량만) · 매출(관리자 키 필요). 원가(매입 단가)는 앱으로 보내지 않음
+     스크립트 속성(프로젝트 설정 → 스크립트 속성)에 DAOL_ID · DAOL_SECRET · SALES_KEY 를 넣어야 동작
    - 매장 기록: 유동인구·외국인 고객 기록을 구글 시트 "도로시와 가로수길점 매장 기록"에 저장 (계속 보관)
      시트는 처음 기록할 때 내 구글 드라이브에 자동으로 만들어집니다.
 */
@@ -29,6 +31,7 @@ function doGet(e) {
     if (q.dp) return out_(dpAll_());
     if (q.visits) return out_(visits_(String(q.visits)));
     if (q.logs) return out_(rangeLog_(date_(q.from), date_(q.to)));
+    if (q.pos) return out_(pos_(q));
     return out_(read_(q.date));
   }
   catch (err) { return out_({ok: false, error: String(err.message || err)}); }
@@ -368,4 +371,163 @@ function visits_(sid) {
   const res = {ok: true, visits: out, at: new Date().toISOString()};
   cache.put(ck, JSON.stringify(res), 300);
   return res;
+}
+
+/* ── 다울포스 파트너 API (조회 전용) ──
+   스크립트 속성: DAOL_ID(clientId) · DAOL_SECRET(clientSecret) · SALES_KEY(매출 조회 비밀번호, 관리자만 앎)
+   앱으로 보내는 것: 재고 수량 · 입고 수량 · 판매 수량(TOP) · 상품명/규격 / 매출 금액은 SALES_KEY 맞을 때만 / 매입 단가는 절대 안 보냄 */
+const DAOL = 'https://partner-api.daoldata.com';
+const CC_ = () => CacheService.getScriptCache();
+function bigPut_(key, obj, sec) {
+  const s = JSON.stringify(obj), n = Math.ceil(s.length / 90000), m = {};
+  for (let i = 0; i < n; i++) m[key + '_' + i] = s.slice(i * 90000, (i + 1) * 90000);
+  m[key + '_n'] = String(n);
+  try { CC_().putAll(m, sec); } catch (e) {}
+}
+function bigGet_(key) {
+  const n = +(CC_().get(key + '_n') || 0); if (!n) return null;
+  const ks = []; for (let i = 0; i < n; i++) ks.push(key + '_' + i);
+  const g = CC_().getAll(ks); let s = '';
+  for (let i = 0; i < n; i++) { if (g[ks[i]] == null) return null; s += g[ks[i]]; }
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+function daolToken_(force) {
+  if (!force) { const t = CC_().get('DAOL_TK'); if (t) return t; }
+  const id = P.getProperty('DAOL_ID'), sec = P.getProperty('DAOL_SECRET');
+  if (!id || !sec) throw Error('NO_DAOL_KEY');
+  const r = UrlFetchApp.fetch(DAOL + '/v1/token', {method: 'post', headers: {Authorization: 'Basic ' + Utilities.base64Encode(id + ':' + sec)}, muteHttpExceptions: true});
+  if (r.getResponseCode() !== 200) throw Error('다울포스 인증 실패 (' + r.getResponseCode() + ')');
+  const j = JSON.parse(r.getContentText());
+  CC_().put('DAOL_TK', j.access_token, Math.max(60, Math.min(21600, (+j.expires_in || 3600) - 120)));
+  return j.access_token;
+}
+function daolUrl_(path, q) {
+  const ks = Object.keys(q || {}).filter(function (k) { return q[k] != null && q[k] !== ''; });
+  return DAOL + path + (ks.length ? '?' + ks.map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&') : '');
+}
+function daol_(path, q) {
+  let force = false;
+  for (let i = 0; i < 4; i++) {
+    const r = UrlFetchApp.fetch(daolUrl_(path, q), {headers: {Authorization: 'Bearer ' + daolToken_(force)}, muteHttpExceptions: true}), c = r.getResponseCode();
+    if (c === 200) return JSON.parse(r.getContentText());
+    if (c === 401) { force = true; continue; }
+    if (c === 429) { Utilities.sleep(Math.min(8000, (+(r.getHeaders()['Retry-After'] || 2)) * 1000)); continue; }
+    throw Error('다울포스 오류 ' + c + ' ' + r.getContentText().slice(0, 120));
+  }
+  throw Error('다울포스 응답 지연 (잠시 후 다시)');
+}
+function daolMany_(paths) {   // 여러 건 동시에 (영수증 상세)
+  const out = new Array(paths.length); let todo = paths.map(function (p, i) { return i; }), force = false;
+  for (let round = 0; round < 4 && todo.length; round++) {
+    const tk = daolToken_(force); force = false;
+    const rs = UrlFetchApp.fetchAll(todo.map(function (i) { return {url: DAOL + paths[i], headers: {Authorization: 'Bearer ' + tk}, muteHttpExceptions: true}; }));
+    const next = []; let wait = 0;
+    rs.forEach(function (r, k) { const i = todo[k], c = r.getResponseCode();
+      if (c === 200) out[i] = JSON.parse(r.getContentText());
+      else if (c === 404) out[i] = null;
+      else if (c === 401) { force = true; next.push(i); }
+      else if (c === 429) { wait = Math.max(wait, +(r.getHeaders()['Retry-After'] || 2)); next.push(i); }
+      else throw Error('다울포스 오류 ' + c); });
+    todo = next; if (wait) Utilities.sleep(Math.min(10000, wait * 1000));
+  }
+  if (todo.length) throw Error('다울포스 조회 한도 — 잠시 후 다시');
+  return out;
+}
+const dnum_ = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+const kdate_ = d => Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+function kshift_(ymd, n) { const d = new Date(ymd + 'T12:00:00+09:00'); d.setDate(d.getDate() + n); return kdate_(d); }
+function daolProducts_() {   // 바코드 → [상품명, 규격]
+  const hit = bigGet_('DAOL_PR'); if (hit) return hit;
+  const j = daol_('/v1/products'), m = {};
+  (j.items || []).forEach(function (p) { if (p.barcode) m[p.barcode] = [s_(p.name, 80), s_(p.spec, 40)]; });
+  bigPut_('DAOL_PR', m, 3600); return m;
+}
+function posInv_() {
+  const hit = bigGet_('DAOL_INV'); if (hit) return hit;
+  const j = daol_('/v1/inventory'), pr = daolProducts_(), items = [];
+  (j.items || []).forEach(function (x) { if (!x.barcode || x.amount == null) return; const n = pr[x.barcode] || ['', '']; items.push([x.barcode, x.amount, n[0], n[1]]); });
+  const o = {ok: true, asof: j.asOf || new Date().toISOString(), items: items};
+  bigPut_('DAOL_INV', o, 90); return o;
+}
+function posIn_(days) {   // 최근 입고 (매입 전표) — 단가·금액은 버림
+  days = Math.max(1, Math.min(31, +days || 7));
+  const ck = 'DAOL_IN_' + days, hit = bigGet_(ck); if (hit) return hit;
+  const to = kdate_(), from = kshift_(to, -(days - 1)), pr = daolProducts_();
+  const j = daol_('/v1/purchases', {from: from, to: to});
+  const list = (j.items || []).map(function (st) { return {id: st.id, date: s_(st.purchaseDate, 10), refund: st.refundFlag === 1,
+    lines: (st.lines || []).filter(function (l) { return l.barcode; }).map(function (l) { const n = pr[l.barcode] || ['', '']; return [l.barcode, dnum_(l.quantity) + dnum_(l.extraQuantity), n[0], n[1]]; })}; })
+    .filter(function (x) { return x.lines.length; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+  const o = {ok: true, from: from, to: to, list: list};
+  bigPut_(ck, o, 300); return o;
+}
+function posDay_(date) {   // 하루 판매 집계 (지난 날은 스크립트 속성에 저장해 두고 다시 안 부름)
+  const today = kdate_();
+  if (date > today) return {q: {}, n: 0, net: 0, gross: 0, rn: 0, rf: 0, pay: {}};
+  if (date < today) { const s = P.getProperty('PS_' + date); if (s) return JSON.parse(s); }
+  else { const h = bigGet_('DAOL_TD'); if (h && h.date === date) return h.d; }
+  let rc = [], cur = null;
+  for (let i = 0; i < 30; i++) {
+    const j = cur ? daol_('/v1/receipts', {cursor: cur, limit: 200}) : daol_('/v1/receipts', {from: date, to: date, limit: 200});
+    rc = rc.concat(j.items || []); cur = j.nextCursor; if (!cur) break;
+  }
+  const d = {q: {}, n: 0, net: 0, gross: 0, rn: 0, rf: 0, pay: {}};
+  const PAY = {card: '카드', cashIncludingCashReceipt: '현금', pay: '간편결제', bank: '계좌이체', points: '포인트', voucher: '상품권', externalPayment: '외부승인', employeePayment: '사내소비', credit: '외상', localCurrency: '지역화폐', onnuri: '온누리'};
+  rc.forEach(function (r) {
+    const rf = r.refundFlag === 1;
+    if (rf) { d.rn++; d.rf += dnum_(r.net); } else d.n++;
+    d.net += dnum_(r.net); d.gross += dnum_(r.gross);
+    Object.keys(PAY).forEach(function (k) { const v = dnum_(r[k]); if (v) d.pay[PAY[k]] = (d.pay[PAY[k]] || 0) + v; });
+  });
+  // 상품별 수량: 영수증 상세 (영수증마다 6시간 캐시)
+  const ids = rc.map(function (r) { return r.id; }), keys = ids.map(function (id) { return 'RL_' + id; });
+  const got = keys.length ? CC_().getAll(keys) : {}, need = ids.filter(function (id) { return got['RL_' + id] == null; });
+  const fetched = need.length ? daolMany_(need.map(function (id) { return '/v1/receipts/' + id; })) : [], put = {};
+  need.forEach(function (id, i) { const it = fetched[i] && fetched[i].item, ls = {};
+    if (it) (it.lines || []).forEach(function (l) { if (!l.barcode) return; let q = dnum_(l.quantity); if (it.refundFlag === 1 && q > 0) q = -q; ls[l.barcode] = (ls[l.barcode] || 0) + q; });
+    got['RL_' + id] = JSON.stringify(ls); put['RL_' + id] = got['RL_' + id]; });
+  try { if (Object.keys(put).length) CC_().putAll(put, 21600); } catch (e) {}
+  ids.forEach(function (id) { const ls = JSON.parse(got['RL_' + id] || '{}'); Object.keys(ls).forEach(function (b) { d.q[b] = (d.q[b] || 0) + ls[b]; }); });
+  Object.keys(d.q).forEach(function (b) { if (!d.q[b]) delete d.q[b]; });
+  if (date < today) { let s = JSON.stringify(d); if (s.length > 8500) { const top = Object.keys(d.q).sort(function (a, b) { return d.q[b] - d.q[a]; }).slice(0, 250), q = {}; top.forEach(function (b) { q[b] = d.q[b]; }); d.q = q; s = JSON.stringify(d); } try { P.setProperty('PS_' + date, s); } catch (e) {} }
+  else bigPut_('DAOL_TD', {date: date, d: d}, 180);
+  return d;
+}
+function posRange_(q) {   // 한 번에 최대 5일씩 새로 집계 → 남으면 pending (앱이 다시 부름)
+  const to = q.to ? date_(q.to) : kdate_(), from = q.from ? date_(q.from) : to;
+  if (from > to || kshift_(from, 40) < to) throw Error('기간 오류 (최대 40일)');
+  const days = [], out = [], t0 = Date.now(); let pend = 0;
+  for (let d = from; d <= to; d = kshift_(d, 1)) days.push(d);
+  days.forEach(function (d) {
+    const ready = d === kdate_() || P.getProperty('PS_' + d) || Date.now() - t0 < 20000;
+    if (!ready) { pend++; return; }
+    out.push({date: d, d: posDay_(d)});
+  });
+  return {from: from, to: to, days: out, pending: pend};
+}
+function pos_(q) {
+  const k = String(q.pos);
+  try {
+    if (k === 'inv') return posInv_();
+    if (k === 'in') return posIn_(q.days);
+    if (k === 'top' || k === 'sales') {
+      if (k === 'sales') { const key = P.getProperty('SALES_KEY'); if (!key) throw Error('NO_SALES_KEY'); if (String(q.key || '') !== key) throw Error('BAD_SALES_KEY'); }
+      const r = posRange_(q), pr = daolProducts_(), tot = {};
+      r.days.forEach(function (x) { Object.keys(x.d.q).forEach(function (b) { tot[b] = (tot[b] || 0) + x.d.q[b]; }); });
+      const items = Object.keys(tot).filter(function (b) { return tot[b] > 0; }).sort(function (a, b) { return tot[b] - tot[a]; }).slice(0, 300)
+        .map(function (b) { const n = pr[b] || ['', '']; return [b, tot[b], n[0], n[1]]; });
+      const o = {ok: true, from: r.from, to: r.to, pending: r.pending, items: items};
+      if (k === 'sales') o.days = r.days.map(function (x) { return {date: x.date, n: x.d.n, net: x.d.net, gross: x.d.gross, rn: x.d.rn, rf: x.d.rf, pay: x.d.pay}; });
+      return o;
+    }
+    throw Error('요청 오류');
+  } catch (e) {
+    const m = String(e.message || e);
+    return {ok: false, error: m, code: /^(NO_DAOL_KEY|NO_SALES_KEY|BAD_SALES_KEY)$/.test(m) ? m : ''};
+  }
+}
+/* 연결 테스트: Apps Script 편집기에서 이 함수를 선택하고 ▶ 실행 → 아래 '실행 로그'에 결과 */
+function testDaol() {
+  const inv = posInv_(); Logger.log('현재고 ' + inv.items.length + '개 상품 · 예: ' + JSON.stringify(inv.items.slice(0, 3)));
+  const inn = posIn_(7); Logger.log('최근 7일 입고 전표 ' + inn.list.length + '건');
+  const td = posDay_(kdate_()); Logger.log('오늘 영수증 ' + td.n + '건 · 판매 상품 ' + Object.keys(td.q).length + '종');
 }
