@@ -300,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-5';
+const APP_VER = '2026.11.30-6';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1691,14 +1691,35 @@ function dpSheet(x, zone) {
   sheet(`<h2>${x ? 'DP 수정' : 'DP 등록'}</h2>
    <label class="f">위치 (VMD 구역)</label><select id="dpZ" class="inp">${zs.map(z => `<option value="${z.id}" ${z.id === o.zone ? 'selected' : ''}>${esc((z.n != null ? z.n + '. ' : '') + z.name)}</option>`).join('')}</select>
    ${pickHtml(o)}
-   <div class="row" style="gap:8px"><div style="width:110px"><label class="f">수량</label><input type="number" inputmode="numeric" id="dpQ" min="1" value="${esc(String(o.qty || 1))}"></div><div class="grow"><label class="f">표시 (선택)</label><input type="text" id="dpT" maxlength="20" value="${esc(o.tag || '')}" placeholder="예: 맨 위 토르소"></div></div>
+   <div id="dpMS"></div>
+   <div class="row" style="gap:8px"><div style="width:110px" id="dpQw"><label class="f">수량</label><input type="number" inputmode="numeric" id="dpQ" min="1" value="${esc(String(o.qty || 1))}"></div><div class="grow"><label class="f">위치 메모 (선택)</label><input type="text" id="dpT" maxlength="20" value="${esc(o.tag || '')}" placeholder="예: 맨 위 토르소 · 마네킹 안쪽"></div></div>
+   <div class="mut" style="font-size:11.5px;margin-top:4px">✕ 위치 메모에 사이즈 적지 않기 — 사이즈는 위 칸에서</div>
    <div class="row" style="margin-top:16px;gap:8px"><button class="btn grow" id="dpC" style="height:52px;font-size:16px">취소</button><button class="btn pri grow" id="dpS" style="height:52px;font-size:16px;flex:2">${x ? '수정 저장' : '등록'}</button></div>
    ${x && isHome(x) ? '<button class="btn" id="dpSell" style="width:100%;height:48px;margin-top:8px;border-color:#2fa36b;color:#1f7a4d;font-weight:750">🛍 DP 판매 (1개) — 홈웨어</button>' : ''}
    ${x ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="dpO" style="height:48px">DP 제외</button><button class="btn" id="dpL" style="height:48px">도난·불량</button><button class="btn dan" id="dpX" style="height:48px">삭제</button></div>' : ''}`);
   pickBind(o);
+  let multi = null;   // 새 DP: 제품에 사이즈 목록이 있으면 사이즈별 개수 입력 → 사이즈마다 한 줄씩
+  const ms = () => { const p = !x && PR.data && PR.data.items.find(y => y.id === $('pkP').value); multi = p && p.sizes && p.sizes.length ? p.sizes : null;
+    $('pkSw').parentElement.style.display = multi ? 'none' : ''; $('dpQw').style.display = multi ? 'none' : '';
+    $('dpMS').innerHTML = multi ? `<label class="f">사이즈별 개수 <span class="mut" style="font-weight:500">(걸린 것만 넣기 · 빈칸 = 없음)</span></label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${multi.map((sz, i) => `<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--edge);border-radius:10px;padding:4px 6px;font-size:12.5px;font-weight:650"><span class="grow">${esc(sz)}</span><input type="number" inputmode="numeric" min="0" id="ms${i}" style="width:46px;padding:5px;text-align:center"></label>`).join('')}</div>` : ''; };
+  if (!x) { ms(); const f0 = $('pkP').onchange; $('pkP').onchange = () => { f0(); ms(); }; }
   $('dpC').onclick = closeSheet;
   $('dpS').onclick = async () => {
     const v = pickVal(), qty = Math.max(1, Math.round(+$('dpQ').value || 1)); if (!v.name) { toast('제품을 골라 주세요', true); return; }
+    if (/^(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?)([.,/·\s]+(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?))+$/i.test($('dpT').value.trim()) || /모든/.test($('dpT').value)) { toast('위치 메모에는 사이즈를 적지 말아 주세요 (사이즈별로 따로 입력)', true); return; }
+    if (multi) {
+      if (!v.color && $('pkC') && $('pkC').tagName === 'SELECT' && $('pkC').options.length > 1) { toast('컬러를 골라 주세요', true); return; }
+      const parts = multi.map((sz, i) => [sz, Math.max(0, Math.round(+$('ms' + i).value || 0))]).filter(([, q]) => q > 0);
+      if (!parts.length) { toast('사이즈별 개수를 하나 이상 넣어 주세요', true); return; }
+      const base = {fl:o.fl || '1f', zone:$('dpZ').value, pid:v.pid, name:v.name, color:v.color, tag:$('dpT').value.trim()}, t0 = Date.now().toString(36);
+      const items = parts.map(([sz, q], k) => ({id:'d' + t0 + k, ...base, size:sz, qty:q}));
+      $('dpS').disabled = true;
+      if (items.length === 1) { const item = items[0]; try { await dpPost({act:'add', item, where:zoneName(item.fl, item.zone)}, '등록했어요', () => { D.dp = dpList(); D.dp.push(item); }); } catch (e) { $('dpS').disabled = false; dpErr(e); } return; }
+      $('dpS').textContent = '등록 중…';
+      try { await dpPost({act:'batch', bid:'add-' + t0, via:'등록', ops:items.map(item => ({act:'add', item, where:zoneName(item.fl, item.zone)}))}); toast(`${items.length}줄 등록했어요 (${parts.map(([sz, q]) => sz + ' ' + q).join(' · ')})`); closeSheet(); render(); }
+      catch (e) { $('dpS').disabled = false; dpErr(e); }
+      return;
+    }
     const item = {id:x ? x.id : 'd' + Date.now().toString(36), fl:o.fl || '1f', zone:$('dpZ').value, ...v, qty, tag:$('dpT').value.trim()};
     $('dpS').disabled = true;
     try { await dpPost({act:x ? 'edit' : 'add', item, where:zoneName(item.fl, item.zone)}, x ? '수정했어요' : '등록했어요', () => { D.dp = dpList(); const i = D.dp.findIndex(y => y.id === item.id); if (i >= 0) D.dp[i] = item; else D.dp.push(item); }); } catch (e) { $('dpS').disabled = false; dpErr(e); }
