@@ -32,6 +32,7 @@ function doGet(e) {
     if (q.visits) return out_(visits_(String(q.visits)));
     if (q.logs) return out_(rangeLog_(date_(q.from), date_(q.to)));
     if (q.pos) return out_(pos_(q));
+    if (q.qdiff) return out_(qdAll_());
     return out_(read_(q.date));
   }
   catch (err) { return out_({ok: false, error: String(err.message || err)}); }
@@ -52,6 +53,7 @@ function doPost(e) {
     if (b.kind === 'qty') return out_(saveQty_(b));
     if (b.kind === 'qtybatch') return out_(saveQtyBatch_(b));
     if (b.kind === 'loss') return out_(saveLoss_(b));
+    if (b.kind === 'qdiff') return out_(saveQd_(b));
     if (b.kind === 'dp') return out_(saveDp_(b));
     const date = date_(b.date), key = 'CK_' + date;
     const id = String(b.id || '');
@@ -278,6 +280,30 @@ function saveLoss_(b) {
     sh.deleteRow(i + 1);
   } else throw Error('알 수 없는 요청');
   return lossAll_();
+}
+
+/* ── 재고 수량 상이 신고 (시트 '재고 상이', 계속 보관) — 포스 수량 ≠ 실제 수량 → 본사 수정 요청용 ── */
+const QD_HEAD = ['ID', '바코드', '제품', '컬러', '사이즈', '포스 수량', '실제 수량', '차이', '메모', '신고자', '신고 시각', '처리', '처리자', '처리 시각'];
+function qdSheet_() { return sheet_('재고 상이', QD_HEAD, 'A:B'); }
+const isoV_ = v => v instanceof Date ? v.toISOString() : String(v || '');
+function qdAll_() {
+  const v = qdSheet_().getDataRange().getValues().slice(1).filter(function (r) { return r[0] !== ''; });
+  return {ok: true, qd: v.map(function (r) { return {id: String(r[0]), b: String(r[1]).replace(/^'/, ''), name: String(r[2]), c: String(r[3]), s: String(r[4]), pos: Number(r[5]) || 0, real: Number(r[6]) || 0, diff: Number(r[7]) || 0, memo: String(r[8] || ''), by: String(r[9] || ''), at: isoV_(r[10]), done: String(r[11] || '') === '완료', doneBy: String(r[12] || ''), doneAt: isoV_(r[13])}; })};
+}
+function saveQd_(b) {
+  const sh = qdSheet_();
+  if (b.act === 'add') {
+    const pos = Math.round(Number(b.pos)), real = Math.round(Number(b.real));
+    if (!/^\d{6,20}$/.test(String(b.b)) || !isFinite(pos) || !isFinite(real) || real < 0 || real > 99999) throw Error('입력 오류');
+    sh.appendRow(['Q' + Date.now().toString(36), String(b.b), s_(b.name, 80), s_(b.c, 40), s_(b.s, 20), pos, real, real - pos, s_(b.memo, 200), s_(b.by, 20), new Date().toISOString(), '', '', '']);
+  } else if (b.act === 'done' || b.act === 'undone') {   // 같은 바코드의 미처리 기록 전부
+    const v = sh.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) if (String(v[i][1]).replace(/^'/, '') === String(b.b) && (b.act === 'done' ? String(v[i][11]) !== '완료' : String(v[i][11]) === '완료' && (!b.id || String(v[i][0]) === String(b.id))))
+      sh.getRange(i + 1, 12, 1, 3).setValues([b.act === 'done' ? ['완료', s_(b.by, 20), new Date().toISOString()] : ['', '', '']]);
+  } else if (b.act === 'del') {
+    const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][0]) === String(b.id)) { sh.deleteRow(i + 1); break; }
+  } else throw Error('알 수 없는 요청');
+  return qdAll_();
 }
 
 /* ── DP 재고 · DP 제외 (시트 'DP 재고' · 'DP 제외' · 'DP 수정 기록', 전 직원 수정) ── */

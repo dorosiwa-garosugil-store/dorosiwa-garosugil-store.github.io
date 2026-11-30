@@ -129,7 +129,7 @@ details.rb{background:var(--card);border:1px solid var(--edge);border-radius:16p
 details.rb>summary{list-style:none;cursor:pointer;padding:15px 16px;font-weight:750;font-size:15.5px;display:flex;align-items:center}
 details.rb>summary::-webkit-details-marker{display:none}details.rb>summary::after{content:'⌄';margin-left:auto;color:var(--mut)}details.rb[open]>summary::after{content:'⌃'}
 .rbb{padding:0 16px 14px;font-size:14px;line-height:1.6}.rb-h{font-weight:750;margin:14px 0 6px;padding-left:8px;border-left:3px solid var(--ink)}.rbb>.rb-h:first-child{margin-top:2px}
-.qc{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--edge);background:var(--card);border-radius:8px;padding:3px 7px;font-size:12px;color:inherit;cursor:pointer}.qc b{font-weight:800}.qc.qz{background:rgba(214,58,58,.12);border-color:rgba(214,58,58,.45);color:var(--dan)}.qc.ql{background:rgba(232,140,0,.13);border-color:rgba(232,140,0,.5);color:#b86e00}
+.qc{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--edge);background:var(--card);border-radius:8px;padding:3px 7px;font-size:12px;color:inherit;cursor:pointer}.qc b{font-weight:800}.qc.qz{background:rgba(214,58,58,.12);border-color:rgba(214,58,58,.45);color:var(--dan)}.qc.qd{outline:2px solid #e8a33d;outline-offset:1px}.qc.ql{background:rgba(232,140,0,.13);border-color:rgba(232,140,0,.5);color:#b86e00}
 .qbad{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}.qbad.qz{background:rgba(214,58,58,.12);color:var(--dan)}.qbad.ql{background:rgba(232,140,0,.13);color:#b86e00}
 .rb-img{display:block;width:100%;border-radius:10px;margin:2px 0 12px;border:1px solid var(--edge)}.rb-say{background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px;margin:6px 0}.rb-li{padding-left:14px;position:relative;margin:4px 0;color:var(--mut)}.rb-li::before{content:'•';position:absolute;left:2px}
 .rb-ck{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--edge);background:var(--card);border-radius:12px;padding:9px 12px;margin:5px 0;color:inherit;font:inherit;font-size:14px}.rb-ck .bx{flex:0 0 22px;height:22px;border-radius:7px;border:2px solid var(--edge);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}.rb-ck.on .bx{background:#2fa36b;border-color:#2fa36b}.rb-ck small{display:block;color:#2fa36b;font-size:11.5px;font-weight:650;margin-top:2px}.rb-ck .st{font-size:12px;font-weight:700;color:var(--mut)}.rb-ck.on .st{color:#2fa36b}.rb-ck.on{border-color:#2fa36b55}.rb-ckc{font-size:12px;font-weight:750;color:#2fa36b;margin-left:4px}
@@ -300,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-1';
+const APP_VER = '2026.11.30-2';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -546,6 +546,8 @@ function vToday() {
     ...(admin() ? [['sales', '매출 조회', '관리자 전용 · 일별 매출 · 결제수단', 'go:sales']] : [])
   ];
   h += `<div class="hub">${tiles.map(([k, t, sub, act]) => { const [a, v] = act.split(':'); return `<button class="tile ${act ? '' : 'off'}" ${act ? `data-act="${a}" ${v ? `data-v="${v}"` : ''}` : 'disabled'}>${k === 'notice' && unreadCount() ? `<span class="tdot">${unreadCount()}</span>` : ''}${k === 'guide' && manUnread() ? `<span class="tdot">${manUnread()}</span>` : ''}${k === 'todo' && tdUnreadCount() ? `<span class="tdot">${tdUnreadCount()}</span>` : ''}${k === 'dp' && admin() && lsWait() ? `<span class="tdot">${lsWait()}</span>` : ''}${k === 'consult' && csToday().length ? `<span class="tdot">${csToday().length}</span>` : ''}${ico(k)}<b>${t}</b><small>${sub}</small></button>`; }).join('')}</div>`;
+  if (ckUrl() && (!DPS.loaded || Date.now() - DPS.at > 120000)) dpLoad();
+  if ((D.dpOut || []).some(x => x.status === 'refill')) { if (!QT.at && !QT.loading) qtLoad(); h += rfCard(true); }
   inLoad();
   if (IN.data && IN.data.list.some(x => x.date === T.date) && !PR.data && !PR.loading) prLoad();
   { const g = IN.data ? inGroups(IN.data.list)[T.date] : null; if (g) { const n = Object.values(g).reduce((a, p) => a + Object.values(p).reduce((x, y) => x + y, 0), 0); h += `<button class="card row" style="width:100%;text-align:left;border:1.5px solid #2fa36b55" data-act="inGo"><span class="grow"><span class="mut">오늘 입고</span><br><b>📦 ${esc(Object.keys(g).slice(0, 2).join(', '))}${Object.keys(g).length > 2 ? ` 외 ${Object.keys(g).length - 2}종` : ''} · ${n}개</b></span><span class="mut">›</span></button>`; } }
@@ -1236,14 +1238,19 @@ const qtSum = pid => { let t = 0, z = 0, l = 0, any = false; qtItems().filter(i 
 function qtChip(it, label) {
   if (!it) return `<span class="qc">${esc(label)}</span>`;
   const n = qtOf(it).qty, lv = qtLevel(n);
-  return `<button class="qc q${lv}" data-act="qtEdit" data-v="${esc(it.b)}">${esc(label)} <b>${n}</b></button>`;
+  const qd = QT.pos && qdOpenB(it.b).length, rf = QT.pos && rfByB()[it.b];
+  return `<button class="qc q${lv}${qd ? ' qd' : ''}" data-act="qtEdit" data-v="${esc(it.b)}">${qd ? '⚠️' : ''}${rf ? '🔁' : ''}${esc(label)} <b>${n}</b></button>`;
 }
 function qtSumBadge(pid) { const s = qtSum(pid); if (!s) return ''; return `<span style="font-size:12px;font-weight:700;white-space:nowrap">재고 ${s.t}</span>${s.z ? `<span class="qbad qz">품절 ${s.z}</span>` : ''}${s.l ? `<span class="qbad ql">부족 ${s.l}</span>` : ''}`; }
 function qtEditSheet(b) {
   const it = qtItems().find(i => i.b === b); if (!it) return;
   if (QT.pos) { const [nm, sp] = qtLabel(it), locs = it.pid ? (D.stock || []).filter(s => s.pid === it.pid && s.size === it.s && s.colors.includes(it.c)).map(s => s.loc) : [];
-    sheet(`<h2>${esc(nm)}</h2><div class="mut">${esc(sp)}${locs.length ? ` · 📍 ${locs.map(esc).join(', ')}` : ''}</div><div style="font-size:30px;font-weight:800;text-align:center;margin:16px 0 4px">${qtOf(it).qty}개</div><div class="mut" style="text-align:center;font-size:12.5px">포스(다울포스) 실시간 수량 · ${posTime()} 기준<br>포스에서 팔리면 자동으로 줄어요. 실제 수량과 다르면 매니저에게 알려 주세요.</div><div class="mut" style="text-align:center;font-size:11px;margin-top:6px">바코드 ${esc(b)}</div><button class="btn" style="width:100%;margin-top:14px" id="qc">닫기</button>`);
-    $('qc').onclick = closeSheet; return; }
+    sheet(`<h2>${esc(nm)}</h2><div class="mut">${esc(sp)}${locs.length ? ` · 📍 ${locs.map(esc).join(', ')}` : ''}</div><div style="font-size:30px;font-weight:800;text-align:center;margin:16px 0 4px">${qtOf(it).qty}개</div><div class="mut" style="text-align:center;font-size:12.5px">포스(다울포스) 실시간 수량 · ${posTime()} 기준<br>포스에서 팔리면 자동으로 줄어요. 실제 수량과 다르면 매니저에게 알려 주세요.</div><div class="mut" style="text-align:center;font-size:11px;margin-top:6px">바코드 ${esc(b)}</div>
+    ${rfByB()[b] ? `<div class="note" style="margin-top:10px;font-size:12.5px">🔁 이 상품은 DP 보충 대기 중이에요 — 입고되면 하나 꺼내 DP 다시 걸기</div>` : ''}
+    ${qdOpenB(b).length ? `<div class="note" style="margin-top:10px;font-size:12.5px;border-color:#e8a33d">⚠️ 수량 상이 확인 필요 (본사 수정 대기)</div>` : ''}
+    ${qdHist(b)}
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn grow" id="qc">닫기</button>${ckUrl() ? `<button class="btn grow" id="qd" style="flex:1.6;border-color:#e8a33d;color:#b86e00;font-weight:750">⚠️ ${qdOpenB(b).length ? '재확인 기록' : '수량 다름 신고'}</button>` : ''}</div>`);
+    $('qc').onclick = closeSheet; if ($('qd')) $('qd').onclick = () => qdForm(it); qdLoad(); return; }
   if (!ckUrl()) { toast('서버 연결 후 수정할 수 있어요', true); return; }
   if (needName()) return;
   const cur = qtOf(it), name = it.pid ? pName(it.pid) : it.name, spec = [it.c, it.s].filter(Boolean).join(' · ');
@@ -1400,6 +1407,8 @@ function vStock() {
   h += `<div class="seg" style="margin-top:10px">${[['prod', '제품별'], ['loc', '위치별 (랙 순서)']].map(([k, l]) => `<button data-act="skMode" data-v="${k}" class="${SK.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (!QT.pos) h += `<button class="btn" style="width:100%;margin:2px 0 8px" data-act="rcOpen">🧾 영수증으로 재고 차감</button>`;
   else h += `<div class="mut" style="font-size:12px;margin:2px 2px 8px">🟢 포스 실시간 수량 · ${posTime()} 기준 (몇 분마다 자동 갱신)</div>`;
+  if (QT.pos) { qdLoad(); const n = new Set(qdOpen().map(x => x.b)).size; if (n || admin()) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;${n ? 'border:1.5px solid #e8a33d' : ''}" data-act="qdList"><span class="grow"><b>⚠️ 수량 상이 확인 필요 ${n}건</b><div class="mut" style="font-size:12px">${admin() ? '목록 · 처리 완료 · 엑셀 (본사 수정 요청용)' : '신고된 상품 목록'}</div></span><span class="mut">›</span></button>`; }
+  if (!DPS.loaded || Date.now() - DPS.at > 60000) dpLoad(); h += rfCard();
   h += inCard();
   h += `<div class="row" style="gap:6px;margin:2px 0 6px"><button class="pill ${SK.low ? 'on' : ''}" data-act="skLow">⚠️ 품절·부족만 보기</button><span class="grow"></span><span class="qc qz" style="font-size:11px">0 품절</span><span class="qc ql" style="font-size:11px">1~3 부족</span></div>`;
   h += `<div class="mut" style="font-size:11.5px;margin:0 2px 4px">SG1-03-05 = 1층 · 3번 랙 · 5단 / (03) = 왼쪽에서 3번째 박스 · 컬러를 누르면 ${QT.pos ? '수량 확인' : '수량 수정'}${adm ? ' · 위치 코드를 누르면 위치 수정' : ''}</div>`;
@@ -1601,7 +1610,7 @@ async function dpLoad(force) {
     D.dp = j.dp || []; D.dpOut = j.dpOut || []; DPS.batches = j.batches || []; DPS.err = '';
     try { const p = await (await fetch('dp-pending.json?t=' + Date.now())).json(); DPS.pend = (p.batches || [p]).filter(x => x && x.bid && (x.ops || []).length); } catch (e) { DPS.pend = []; }
   } catch (e) { DPS.err = '서버에서 DP를 불러오지 못했어요 (서버 코드 새 버전 배포가 필요할 수 있어요)'; }
-  finally { DPS.loaded = true; DPS.at = Date.now(); DPS.loading = false; if ((S.tab === 'dp' || S.tab === 'vmd') && !typing()) render(); }
+  finally { DPS.loaded = true; DPS.at = Date.now(); DPS.loading = false; if (['dp', 'vmd', 'today', 'stock'].includes(S.tab) && !typing()) render(); }
 }
 function dpPost(body, okMsg, local) {
   if (needName()) return Promise.reject(Error('name'));
@@ -1617,7 +1626,9 @@ function dpPost(body, okMsg, local) {
 const dpErr = e => { if (e.message !== 'name') toast(e.message && e.message.length < 40 ? e.message : '저장하지 못했어요', true); };
 const DP_ST = {wait:['반품 대기', 25], hold:['보류 · 창고 보관', 210], done:['반품 완료', 140]};
 const dpList = () => D.dp || [];
-const dpOutList = () => D.dpOut || [];
+const isRf = x => x.status === 'refill' || x.status === 'refilled';
+const dpOutList = () => (D.dpOut || []).filter(x => !isRf(x));   // 제외·반품 (DP 판매 보충 기록 빼고)
+const rfList = () => (D.dpOut || []).filter(x => x.status === 'refill');
 const vmFloors = () => ((C().vmd || {}).floors) || [];
 const vmZones = fl => ((vmFloors().find(f => f.id === fl) || {}).zones) || [];
 const dpZones = fl => vmZones(fl).filter(z => z.n != null && !z.part && z.kind !== 'fit' && z.kind !== 'cash');
@@ -1667,6 +1678,7 @@ function dpSheet(x, zone) {
    ${pickHtml(o)}
    <div class="row" style="gap:8px"><div style="width:110px"><label class="f">수량</label><input type="number" inputmode="numeric" id="dpQ" min="1" value="${esc(String(o.qty || 1))}"></div><div class="grow"><label class="f">표시 (선택)</label><input type="text" id="dpT" maxlength="20" value="${esc(o.tag || '')}" placeholder="예: 맨 위 토르소"></div></div>
    <div class="row" style="margin-top:16px;gap:8px"><button class="btn grow" id="dpC" style="height:52px;font-size:16px">취소</button><button class="btn pri grow" id="dpS" style="height:52px;font-size:16px;flex:2">${x ? '수정 저장' : '등록'}</button></div>
+   ${x && isHome(x) ? '<button class="btn" id="dpSell" style="width:100%;height:48px;margin-top:8px;border-color:#2fa36b;color:#1f7a4d;font-weight:750">🛍 DP 판매 (1개) — 홈웨어</button>' : ''}
    ${x ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="dpO" style="height:48px">DP 제외</button><button class="btn" id="dpL" style="height:48px">도난·불량</button><button class="btn dan" id="dpX" style="height:48px">삭제</button></div>' : ''}`);
   pickBind(o);
   $('dpC').onclick = closeSheet;
@@ -1679,8 +1691,94 @@ function dpSheet(x, zone) {
   if (x) {
     $('dpX').onclick = async () => { if (await ask(`${x.name} ${dpSpec(x)} DP를 삭제할까요?\n(반품 목록으로 보내려면 'DP 제외'를 눌러 주세요)`, '삭제', true)) { try { await dpPost({act:'del', id:x.id}, '삭제했어요', () => { D.dp = dpList().filter(y => y.id !== x.id); }); } catch (e) { dpErr(e); } } };
     $('dpO').onclick = () => dpOutSheet(x);
+    if ($('dpSell')) $('dpSell').onclick = () => dpSell(x);
     $('dpL').onclick = () => lossSheet({src:'DP', pid:x.pid, name:x.name, color:x.color, size:x.size});
   }
+}
+
+/* ───────── 홈웨어 DP 판매 → DP 보충 필요 (dpOut status refill/refilled, from 'DP판매:층:구역') ───────── */
+const isHome = x => { const p = x.pid && PR.data && PR.data.items.find(y => y.id === x.pid); return p ? ['pajama', 'thermo'].includes(p.cat) : /파자마|홈웨어|라운지|써모/.test(x.name || ''); };
+async function dpSell(x) {
+  if (!S.me) { toast('설정에서 내 이름을 먼저 골라 주세요', true); return; }
+  if (!(await ask(`${x.name} ${dpSpec(x)}\nDP 1개를 판매 처리할까요?\n\n· DP 재고에서 1개 빠져요\n· 'DP 보충 필요'에 올라가서 같은 상품이 입고되면 알려 줘요`, '판매 처리'))) return;
+  const oid = 'r' + Date.now().toString(36), from = `DP판매:${x.fl}:${x.zone}`;
+  try { await dpPost({act:'out', id:x.id, oid, qty:1, status:'refill', date:T.date, from}, 'DP 판매 처리했어요 · 보충 목록에 올렸어요', () => { D.dpOut = D.dpOut || []; D.dpOut.push({id:oid, date:T.date, pid:x.pid || '', name:x.name, color:x.color || '', size:x.size || '', qty:1, status:'refill', from, doneDate:''}); const r = dpList().find(y => y.id === x.id); if (r) { if (r.qty <= 1) D.dp = dpList().filter(y => y.id !== x.id); else r.qty -= 1; } }); }
+  catch (e) { dpErr(e); }
+}
+function rfBarcodes(r) {   // 보충 기록 → 판매 재고 바코드
+  const l = qtItems().filter(i => (r.pid && i.pid === r.pid || !i.pid && normK(i.name) === normK(r.name)) && (!r.color || normK(i.c) === normK(r.color)) && (!r.size || normK(i.s) === normK(r.size)));
+  return l.map(i => i.b);
+}
+const rfPos = r => { if (!QT.pos) return null; const bs = rfBarcodes(r); if (!bs.length) return null; return bs.reduce((a, b) => a + (QT.pos.map[b] || 0), 0); };
+const rfReady = r => { const q = rfPos(r); return q != null && q > 0; };
+const rfByB = () => { const m = {}; rfList().forEach(r => rfBarcodes(r).forEach(b => m[b] = r)); return m; };
+function rfCard(home) {
+  const l = rfList(); if (!l.length) return '';
+  if (!QT.base && !QT.loading) qtLoad();
+  const ready = l.filter(rfReady);
+  if (home) return ready.length ? `<button class="card row" style="width:100%;text-align:left;border:1.5px solid var(--dan)" data-act="rfGo"><span class="grow"><span class="mut">DP 보충</span><br><b>🔁 입고됐어요 — DP 다시 걸기 ${ready.length}건</b><div class="mut" style="font-size:12px">${esc(ready.slice(0, 2).map(r => r.name + ' ' + dpSpec(r)).join(', '))}${ready.length > 2 ? ' 외' : ''}</div></span><span class="mut">›</span></button>` : '';
+  return `<div class="card" style="padding:10px 14px;border:1.5px solid ${ready.length ? 'var(--dan)' : '#e8a33d'}"><div class="row"><b class="grow">🔁 DP 보충 필요 ${l.length}건</b>${ready.length ? `<span style="color:var(--dan);font-weight:750;font-size:12.5px">지금 걸 수 있음 ${ready.length}</span>` : ''}</div>
+    <div class="mut" style="font-size:12px;margin:2px 0 4px">홈웨어 DP를 판매한 상품 · 같은 상품이 입고되면 바로 하나 꺼내 DP 다시 걸기</div>
+    ${l.sort((a, b) => (+rfReady(b)) - (+rfReady(a)) || a.date.localeCompare(b.date)).map(r => { const q = rfPos(r), rd = q != null && q > 0, zn = (r.from || '').split(':'); return `<div class="row" style="gap:8px;padding:8px 0;border-top:1px solid var(--edge);align-items:center"><div class="grow" style="min-width:0"><div style="font-size:13.5px;font-weight:650">${esc(r.name)}</div><div class="mut" style="font-size:12px">${esc(dpSpec(r) || '-')} · ${esc(zn[2] ? zoneName(zn[1], zn[2]) : '')} · ${+r.date.slice(5, 7)}/${+r.date.slice(8)} 판매</div>
+      <div style="font-size:12px;font-weight:750;margin-top:2px;color:${rd ? 'var(--dan)' : '#b86e00'}">${rd ? `판매 재고 ${q}개 있음 — 지금 DP 걸기!` : q == null ? '판매 재고 연결 안 됨 · 입고되면 직접 확인' : `입고 대기 (판매 재고 ${q}개)`}</div></div>
+      <button class="btn sm" data-act="rfDone" data-v="${esc(r.id)}" style="white-space:nowrap">다시 걸었음</button></div>`; }).join('')}</div>`;
+}
+async function rfDone(id) {
+  const r = rfList().find(x => x.id === id); if (!r) return;
+  if (!S.me) { toast('설정에서 내 이름을 먼저 골라 주세요', true); return; }
+  const [, fl, zone] = (r.from || '').split(':'), f = fl || '1f';
+  if (!(await ask(`${r.name} ${dpSpec(r)}\n${zoneName(f, zone)}에 DP 다시 걸었나요?\n\nDP 재고에 1개 추가하고 보충 목록에서 빼요.`, '다시 걸었음'))) return;
+  const same = dpList().find(y => y.fl === f && y.zone === zone && y.name === r.name && (y.color || '') === (r.color || '') && (y.size || '') === (r.size || ''));
+  const item = same ? {...same, qty:(+same.qty || 0) + 1} : {id:'d' + Date.now().toString(36), fl:f, zone:zone || '', pid:r.pid || '', name:r.name, color:r.color || '', size:r.size || '', qty:1, tag:''};
+  try {
+    await dpPost({act:same ? 'edit' : 'add', item, where:zoneName(f, zone) + ' (DP 보충)'}, '', () => { D.dp = dpList(); const i = D.dp.findIndex(y => y.id === item.id); if (i >= 0) D.dp[i] = item; else D.dp.push(item); });
+    await dpPost({act:'ostat', id:r.id, status:'refilled', date:T.date}, 'DP 다시 걸었어요 · 보충 완료', () => { const x = (D.dpOut || []).find(y => y.id === r.id); if (x) { x.status = 'refilled'; x.doneDate = T.date; } });
+  } catch (e) { dpErr(e); }
+}
+
+/* ───────── 재고 수량 상이 신고 (서버 '재고 상이' 시트) ───────── */
+const QD = {list:[], loaded:false, loading:false, at:0};
+async function qdLoad(force) {
+  if (!ckUrl() || QD.loading || (!force && QD.loaded && Date.now() - QD.at < 60000)) return; QD.loading = true;
+  try { const j = await (await fetch(ckUrl() + '?qdiff=1&t=' + Date.now())).json(); if (j.ok) QD.list = j.qd || []; } catch (e) {}
+  finally { QD.loaded = true; QD.at = Date.now(); QD.loading = false; if ((S.tab === 'stock' || S.tab === 'today') && !typing()) render(); }
+}
+async function qdPost(body) { const j = await (await fetch(ckUrl(), {method:'POST', body:JSON.stringify({kind:'qdiff', by:S.me || '', ...body})})).json(); if (!j.ok) throw Error(j.error || '저장 실패'); QD.list = j.qd || []; QD.at = Date.now(); render(); }
+const qdOpen = () => QD.list.filter(x => !x.done);
+const qdOpenB = b => qdOpen().filter(x => x.b === b);
+const tmS = iso => new Date(iso).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
+const sgn = n => (n > 0 ? '+' : '') + n;
+function qdHist(b) { const l = QD.list.filter(x => x.b === b).sort((a, c) => c.at.localeCompare(a.at)).slice(0, 8); return l.length ? `<div style="margin-top:12px;border-top:1px solid var(--edge);padding-top:8px"><div class="mut" style="font-weight:650;font-size:12.5px;margin-bottom:4px">수량 확인 기록</div>${l.map(x => `<div style="font-size:12.5px;padding:3px 0;${x.done ? 'color:var(--mut)' : ''}">${tmS(x.at)} ${esc(x.by)} — 실제 <b>${x.real}</b> (포스 ${x.pos}) <b style="color:${x.diff ? 'var(--dan)' : 'var(--ok)'}">${x.diff ? sgn(x.diff) : '일치'}</b>${x.memo ? ` · ${esc(x.memo)}` : ''}${x.done ? ' · ✓ 처리됨' : ''}</div>`).join('')}</div>` : ''; }
+function qdForm(it, after) {
+  const pos = qtOf(it).qty, open = qdOpenB(it.b).length, [nm, sp] = qtLabel(it);
+  sheet(`<h2>⚠️ 수량 ${open ? '재확인' : '다름 신고'}</h2><div class="mut">${esc(nm)} · ${esc(sp)}</div>
+   <div class="note" style="margin:10px 0 0;font-size:12.5px">판매용 재고만 세기 — DP · 따로 보관 · 시착 서랍은 빼고</div>
+   <div class="row" style="gap:10px;margin-top:10px"><div class="grow" style="text-align:center;background:var(--soft);border-radius:10px;padding:8px"><div class="mut" style="font-size:12px">포스 수량</div><b style="font-size:22px">${pos}</b></div><div class="grow"><label class="f" style="margin-top:0">실제로 센 수량</label><input type="number" inputmode="numeric" id="qdR" min="0" style="font-size:20px;font-weight:800;text-align:center"></div></div>
+   <label class="f">메모 (선택)</label><input type="text" id="qdM" maxlength="100" placeholder="예: 창고 박스까지 확인 · 피팅룸에서 1개 발견">
+   <div class="row" style="margin-top:14px;gap:8px"><button class="btn grow" id="qdC">취소</button><button class="btn pri grow" id="qdS" style="flex:2">${open ? '재확인 기록' : '신고하기'}</button></div>`);
+  $('qdC').onclick = () => after ? after() : closeSheet();
+  $('qdS').onclick = async () => {
+    if (!S.me) { toast('설정에서 내 이름을 먼저 골라 주세요', true); return; }
+    const v = $('qdR').value.trim(); if (v === '' || +v < 0) { toast('실제 수량을 입력해 주세요', true); return; }
+    $('qdS').disabled = true;
+    try { await qdPost({act:'add', b:it.b, name:nm, c:it.c || '', s:it.s || '', pos, real:Math.round(+v), memo:$('qdM').value.trim()}); toast(+v === pos ? '기록했어요 (수량 일치)' : '신고했어요 · 매니저가 확인해요'); closeSheet(); }
+    catch (e) { $('qdS').disabled = false; toast('저장하지 못했어요 · ' + e.message, true); }
+  };
+}
+function qdListSheet() {
+  const adm = admin(), l = qdOpen(), g = {};
+  l.forEach(x => (g[x.b] = g[x.b] || []).push(x));
+  const rows = Object.values(g).map(a => a.sort((x, y) => y.at.localeCompare(x.at)));
+  sheet(`<h2>⚠️ 수량 상이 확인 필요 ${rows.length}건</h2><div class="mut" style="font-size:12.5px;margin-bottom:6px">포스 수량과 실제 수량이 다르다고 신고된 상품 · 본사에서 포스 수량을 고치면 매니저가 '처리 완료'</div>
+   ${rows.length ? rows.map(a => { const x = a[0]; return `<div style="padding:9px 0;border-top:1px solid var(--edge)"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow"><b style="font-size:13.5px">${esc(x.name)}</b><div class="mut" style="font-size:12px">${esc([x.c, x.s].filter(Boolean).join(' · '))} · ${esc(x.b)}</div>
+     <div style="font-size:12.5px;margin-top:2px">실제 <b>${x.real}</b> / 포스 ${x.pos} <b style="color:var(--dan)">${sgn(x.diff)}</b> · ${tmS(x.at)} ${esc(x.by)}${a.length > 1 ? ` · 확인 ${a.length}번` : ''}</div>${x.memo ? `<div class="mut" style="font-size:12px">${esc(x.memo)}</div>` : ''}</div>
+     ${adm ? `<button class="btn sm" data-qdd="${esc(x.b)}">처리 완료</button>` : ''}</div></div>`; }).join('') : '<div class="empty">확인 필요한 상품이 없어요</div>'}
+   ${adm ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" id="qdX">⬇️ 엑셀 (미처리)</button><button class="btn grow" id="qdXa">⬇️ 전체 기록</button></div>` : ''}
+   <button class="btn" style="width:100%;margin-top:8px" id="qdCl">닫기</button>`);
+  $('qdCl').onclick = closeSheet;
+  document.querySelectorAll('[data-qdd]').forEach(b => b.onclick = async () => { if (!(await ask('본사에서 포스 수량을 고쳤나요?\n이 상품의 신고를 처리 완료로 바꿔요.', '처리 완료'))) return; try { await qdPost({act:'done', b:b.dataset.qdd}); toast('처리 완료'); qdListSheet(); } catch (e) { toast(e.message, true); } });
+  const xl = (list, fn) => csvDown(fn, ['제품', '컬러', '사이즈', '바코드', '포스 수량', '실제 수량', '차이', '메모', '신고자', '신고 시각', '처리'], list.map(x => [x.name, x.c, x.s, '​' + x.b, x.pos, x.real, x.diff, x.memo, x.by, tmS(x.at), x.done ? `완료 ${x.doneBy}` : '']));
+  if ($('qdX')) { $('qdX').onclick = () => xl(rows.map(a => a[0]), `가로수길점_재고상이_${T.date}.csv`); $('qdXa').onclick = () => xl([...QD.list].sort((a, c) => c.at.localeCompare(a.at)), `가로수길점_재고상이_전체_${T.date}.csv`); }
 }
 const KEEP_GROUPS = ['DP 중복 보관', 'DP 보관'];
 function keepSheet(x, grp) {
@@ -1712,7 +1810,7 @@ function dpOutSheet(x) {
     const q = Math.min(x.qty, Math.max(1, Math.round(+$('doQ').value || 1))), st = document.querySelector('input[name=doS]:checked').value;
     $('doS').disabled = true;
     const oid = 'o' + Date.now().toString(36), from = zoneName(x.fl, x.zone);
-    try { await dpPost({act:'out', id:x.id, oid, qty:q, status:st, date:T.date, from}, `DP 제외 → ${DP_ST[st][0]}`, () => { D.dpOut = dpOutList(); D.dpOut.push({id:oid, date:T.date, pid:x.pid || '', name:x.name, color:x.color || '', size:x.size || '', qty:q, status:st, from, doneDate:''}); const r = dpList().find(y => y.id === x.id); if (r) { if (q >= r.qty) D.dp = dpList().filter(y => y.id !== x.id); else r.qty -= q; } }); } catch (e) { $('doS').disabled = false; dpErr(e); }
+    try { await dpPost({act:'out', id:x.id, oid, qty:q, status:st, date:T.date, from}, `DP 제외 → ${DP_ST[st][0]}`, () => { D.dpOut = D.dpOut || []; D.dpOut.push({id:oid, date:T.date, pid:x.pid || '', name:x.name, color:x.color || '', size:x.size || '', qty:q, status:st, from, doneDate:''}); const r = dpList().find(y => y.id === x.id); if (r) { if (q >= r.qty) D.dp = dpList().filter(y => y.id !== x.id); else r.qty -= q; } }); } catch (e) { $('doS').disabled = false; dpErr(e); }
   };
 }
 function dpStSheet(o) {
@@ -1720,8 +1818,8 @@ function dpStSheet(o) {
    <label class="f">상태</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(DP_ST).map(([k, [l]]) => `<label class="pill" style="display:inline-flex;gap:5px;align-items:center"><input type="radio" name="osS" value="${k}" ${k === o.status ? 'checked' : ''}>${l}</label>`).join('')}</div>
    <div class="row" style="margin-top:14px"><button class="btn dan" id="osX">삭제</button><button class="btn grow" id="osC">취소</button><button class="btn pri grow" id="osS">저장</button></div>`);
   $('osC').onclick = closeSheet;
-  $('osS').onclick = async () => { const st = document.querySelector('input[name=osS]:checked').value; try { await dpPost({act:'ostat', id:o.id, status:st, date:T.date}, '상태를 바꿨어요', () => { const r = dpOutList().find(y => y.id === o.id); if (r) { r.status = st; if (st === 'done' && !r.doneDate) r.doneDate = T.date; } }); } catch (e) { dpErr(e); } };
-  $('osX').onclick = async () => { if (await ask('이 제외 기록을 삭제할까요?', '삭제', true)) { try { await dpPost({act:'odel', id:o.id}, '삭제했어요', () => { D.dpOut = dpOutList().filter(y => y.id !== o.id); }); } catch (e) { dpErr(e); } } };
+  $('osS').onclick = async () => { const st = document.querySelector('input[name=osS]:checked').value; try { await dpPost({act:'ostat', id:o.id, status:st, date:T.date}, '상태를 바꿨어요', () => { const r = (D.dpOut || []).find(y => y.id === o.id); if (r) { r.status = st; if (st === 'done' && !r.doneDate) r.doneDate = T.date; } }); } catch (e) { dpErr(e); } };
+  $('osX').onclick = async () => { if (await ask('이 제외 기록을 삭제할까요?', '삭제', true)) { try { await dpPost({act:'odel', id:o.id}, '삭제했어요', () => { D.dpOut = (D.dpOut || []).filter(y => y.id !== o.id); }); } catch (e) { dpErr(e); } } };
 }
 /* 도난 · 불량 신고 (전 직원) */
 function lossSheet(pre) {
@@ -1785,6 +1883,7 @@ function vDp() {
   const wq = dpOutList().filter(x => x.status === 'wait').length, lw = lsWait();
   h += `<div class="seg">${[['stock', 'DP 재고'], ['keep', '따로 보관'], ['out', `제외 · 반품${wq ? ` ${wq}` : ''}`], ['loss', `도난 · 불량${lw ? ` <span style="color:var(--dan)">${lw}</span>` : ''}`]].map(([k, l]) => `<button data-act="dpTab" data-v="${k}" class="${DP.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   { const pl = dpPend(), n = pl.reduce((s, x) => s + x.ops.length, 0); if (n) h += `<div class="card" style="border:2px solid var(--ink);padding:12px 14px"><b>🤖 Claude가 준비한 DP 변경 ${n}건</b>${pl.map(x => `<div class="mut" style="font-size:12.5px;margin-top:3px">· ${esc(x.note || '')}</div>`).join('')}<button class="btn pri" style="width:100%;margin-top:8px" data-act="dpBatch">반영하기</button></div>`; }
+  if (DP.tab === 'stock' || DP.tab === 'out') { if (QT.pos === null && !QT.loading && !QT.at) qtLoad(); h += rfCard(); }
   if (DP.tab === 'stock') {
     h += `<div class="row" style="gap:6px;margin-bottom:8px">${vmFloors().map(f => `<button class="pill ${DP.floor === f.id ? 'on' : ''}" data-act="dpFl" data-v="${f.id}">${esc(f.name)}</button>`).join('')}<span class="grow"></span>${dpZones(DP.floor).length ? '<button class="pill on" data-act="dpNew">+ DP 등록</button>' : ''}</div>`;
     if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`; else if (!DPS.loaded) h += '<div class="mut" style="font-size:12px;margin:0 2px 6px">최신 DP 불러오는 중…</div>';
@@ -2081,6 +2180,9 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]'); if (!a) return; const v = a.dataset.v;
   switch (a.dataset.act) {
     case 'pickMe': pickMe(); return;
+    case 'rfGo': S.tab = 'dp'; DP.tab = 'stock'; scrollTo(0, 0); break;
+    case 'rfDone': rfDone(v); return;
+    case 'qdList': qdLoad(true); qdListSheet(); return;
     case 'inGo': IN.open = true; S.tab = 'stock'; scrollTo(0, 0); break;
     case 'tpR': TP.range = v; TP.err = ''; break;
     case 'tpRe': delete TP.data[TP.range]; TP.err = ''; break;
