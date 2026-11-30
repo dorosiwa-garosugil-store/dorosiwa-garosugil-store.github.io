@@ -300,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-4';
+const APP_VER = '2026.11.30-5';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1612,7 +1612,7 @@ function consultSheet(c) {
   if (c) $('csX').onclick = async () => { if (await ask(`${c.date.slice(5)} ${c.time} 예약을 삭제할까요?`, '삭제', true)) { D.consults = D.consults.filter(x => x.id !== c.id); markDirty('예약 삭제됨 · 아래 저장을 눌러 주세요'); } };
 }
 /* ───────── DP · 로스 관리 (data.json dp[] · dpOut[] 관리자 / 도난·불량은 서버 '도난·불량' 시트, 전 직원 신고) ───────── */
-const DP = {tab:'stock', floor:'1f', out:'all', lt:'all', lok:'all', open:new Set()};
+const DP = {tab:'stock', floor:'1f', out:'all', lt:'all', lok:'all', open:new Set(), popen:new Set()};
 const LS = {list:[], loaded:false, loading:false, at:0};
 const DPS = {loaded:false, loading:false, at:0, err:'', batches:[], pend:[]};
 const dpPend = () => (DPS.pend || []).filter(x => !DPS.batches.includes(x.bid));
@@ -1891,6 +1891,62 @@ function dpReport() {
     try { await navigator.clipboard.writeText(txt); toast('복사했어요 · 카톡·메일에 붙여넣기 하세요'); } catch (e) { toast('복사하지 못했어요', true); }
   };
 }
+
+/* DP 구역 안: 제품별로 묶고 → 누르면 컬러 × 사이즈 표 (칸 누르면 그 줄 수정) */
+const sizeOrder = s => { const t = String(s || '').toUpperCase(), o = ['XS', 'S', 'S/M', 'M', 'M/L', 'L', 'XL', '2XL', '3XL', 'FREE']; const b = t.replace(/\(.*\)/, ''); const i = o.indexOf(b); if (i >= 0) return i; const m = t.match(/^(\d{2,3})([A-G])?/); return m ? 100 + (+m[1]) * 10 + (m[2] ? m[2].charCodeAt(0) - 64 : 0) : 500; };
+function dpProdGroups(l, zid) {
+  if (!l.length) return '';
+  const g = {}; l.forEach(x => (g[x.name] = g[x.name] || []).push(x));
+  return Object.entries(g).map(([nm, a]) => {
+    const key = zid + '|' + nm, op = DP.popen.has(key), q = a.reduce((s, x) => s + (+x.qty || 0), 0);
+    const cs = [...new Set(a.map(x => x.color || '-'))], ss = [...new Set(a.map(x => x.size || '?'))].sort((x, y) => sizeOrder(x) - sizeOrder(y));
+    const bad = a.some(x => dpSizeTag(x)), noSize = a.some(x => !x.size), tags = [...new Set(a.map(x => x.tag).filter(t => t && !dpSizeTag({tag:t})))];
+    const head = `<button class="row" style="width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--edge);gap:8px" data-act="dpP" data-v="${esc(key)}"><span class="mut" style="font-size:11px;width:10px">${op ? '▾' : '▸'}</span><span class="grow" style="min-width:0"><span style="font-size:13.5px;font-weight:650">${esc(nm)}</span><br><span class="mut" style="font-size:12px">${op ? '' : esc(cs.slice(0, 4).join(' · ') + (cs.length > 4 ? ` 외 ${cs.length - 4}` : ''))}${op ? `컬러 ${cs.length} · 사이즈 ${ss.length}` : ''}${tags.length ? ` · <span style="color:var(--dan)">${esc(tags.join(', '))}</span>` : ''}${bad ? ' · <span style="color:#b86e00">⚠️ 사이즈 묶음 정리 필요</span>' : noSize ? ' · <span style="color:#b86e00">사이즈 미입력</span>' : ''}</span></span><b style="font-size:15px">${q}</b></button>`;
+    if (!op) return head;
+    const cell = (c, sz) => { const xs = a.filter(x => (x.color || '-') === c && (x.size || '?') === sz); if (!xs.length) return '<td class="mut" style="text-align:center">·</td>';
+      return `<td style="text-align:center">${xs.map(x => `<button data-act="dpEdit" data-v="${esc(x.id)}" style="min-width:34px;padding:4px 6px;border-radius:8px;border:1px solid ${dpSizeTag(x) ? '#e8a33d' : 'var(--edge)'};background:var(--card);font-weight:800;font-size:13px;color:inherit">${x.qty}${x.tag ? `<div style="font-size:9.5px;font-weight:600;color:${dpSizeTag(x) ? '#b86e00' : 'var(--dan)'};max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tag)}</div>` : ''}</button>`).join(' ')}</td>`; };
+    return head + `<div style="overflow-x:auto;padding:0 0 10px 18px"><table style="border-collapse:separate;border-spacing:4px;font-size:12.5px"><tr><th></th>${ss.map(sz => `<th class="mut" style="font-weight:650;font-size:11.5px">${esc(sz === '?' ? '미입력' : sz)}</th>`).join('')}</tr>${cs.map(c => `<tr><th style="text-align:left;font-weight:650;white-space:nowrap;padding-right:4px">${esc(c)}</th>${ss.map(sz => cell(c, sz)).join('')}</tr>`).join('')}</table><div class="mut" style="font-size:11px;margin-top:2px">숫자를 누르면 수정 · DP 판매 · 제외</div></div>`;
+  }).join('');
+}
+/* '표시'에 사이즈를 몰아 넣은 줄 (예: 사이즈 M · 표시 M.L · 수량 2) → 사이즈별 줄로 나누기 */
+const SZ_TOK = /^(XS|S|M|L|XL|2XL|3XL|XXL|FREE|S\/M|M\/L|\d{2,3}[A-G]?|[A-G])$/i;
+function dpSizeTag(x) {
+  const t = String(x.tag || '').trim(); if (!t) return null;
+  if (/모든/.test(t)) return {all:true, cup:(t.match(/^([A-G])\s*-/) || [])[1] || ''};
+  const tk = t.split(/[.,/·\s]+/).filter(Boolean); return tk.length >= 2 && tk.every(k => SZ_TOK.test(k)) ? {list:tk.map(k => k.toUpperCase())} : null;
+}
+function dpSplitPlan(x) {
+  const st = dpSizeTag(x); if (!st) return null;
+  const p = x.pid && PR.data && PR.data.items.find(y => y.id === x.pid), psz = p ? p.sizes : [];
+  const map = t => psz.find(s => s.toUpperCase() === t) || psz.find(s => s.toUpperCase().replace(/\(.*\)/, '') === t) || t;
+  let sizes = st.all ? (st.cup ? psz.filter(s => new RegExp('\\d' + st.cup + '$', 'i').test(s)) : psz) : st.list.map(map);
+  sizes = [...new Set(sizes)];
+  const even = sizes.length && x.qty % sizes.length === 0 ? x.qty / sizes.length : null;
+  return {x, sizes, qty:sizes.map(() => even), auto:even != null && !st.all};
+}
+function dpSplitSheet() {
+  const plans = dpList().filter(x => x.fl !== 'keep').map(dpSplitPlan).filter(p => p && p.sizes.length);
+  if (!plans.length) { toast('정리할 줄이 없어요'); return; }
+  sheet(`<h2>🧹 사이즈 묶음 정리 ${plans.length}줄</h2><div class="mut" style="font-size:12.5px;margin-bottom:6px">'표시'에 사이즈를 몰아 적은 줄을 사이즈마다 따로 나눠요. 칸에 사이즈별 실제 개수를 넣어 주세요 (0이나 빈칸이면 그 사이즈는 안 만듦). 자동으로 채운 칸은 '총 수량 ÷ 사이즈 수'라서 확인 필요.</div>
+   ${plans.map((p, i) => `<div style="padding:9px 0;border-top:1px solid var(--edge)"><div class="row" style="gap:6px"><input type="checkbox" id="sp${i}" ${p.auto ? 'checked' : ''} style="width:20px;height:20px"><div class="grow"><b style="font-size:13px">${esc(p.x.name)}</b> <span class="mut" style="font-size:12px">${esc(p.x.color)} · ${esc(zoneName(p.x.fl, p.x.zone))}</span><div style="font-size:12px;color:#b86e00">지금: 사이즈 ${esc(p.x.size || '-')} · 표시 '${esc(p.x.tag)}' · ${p.x.qty}개</div></div></div>
+     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 0 26px">${p.sizes.map((sz, k) => `<label style="display:flex;align-items:center;gap:3px;font-size:12.5px">${esc(sz)} <input type="number" inputmode="numeric" min="0" id="sq${i}_${k}" value="${p.qty[k] == null ? '' : p.qty[k]}" style="width:52px;padding:5px;text-align:center" oninput="document.getElementById('sp${i}').checked=true"></label>`).join('')}</div></div>`).join('')}
+   <div class="row" style="margin-top:14px;gap:8px"><button class="btn grow" id="spC">취소</button><button class="btn pri grow" id="spS" style="flex:2">체크한 줄 나누기</button></div>`);
+  $('spC').onclick = closeSheet;
+  $('spS').onclick = async () => {
+    const todo = [];
+    plans.forEach((p, i) => { if (!$('sp' + i).checked) return; const parts = p.sizes.map((sz, k) => [sz, Math.max(0, Math.round(+$(`sq${i}_${k}`).value || 0))]).filter(([, q]) => q > 0); if (parts.length) todo.push([p, parts]); });
+    if (!todo.length) { toast('나눌 줄을 체크하고 개수를 넣어 주세요', true); return; }
+    if (!(await ask(`${todo.length}줄을 사이즈별로 나눌까요?`, '나누기'))) return;
+    $('spS').disabled = true; $('spS').textContent = '나누는 중…';
+    const ops = [];
+    todo.forEach(([p, parts], j) => { const [first, ...rest] = parts, base = {...p.x, tag:''}; ops.push({act:'edit', item:{...base, size:first[0], qty:first[1]}, where:'사이즈 묶음 정리'});
+      rest.forEach(([sz, q], k) => ops.push({act:'add', item:{...base, id:'d' + Date.now().toString(36) + j + '_' + k, size:sz, qty:q}, where:zoneName(base.fl, base.zone) + ' (사이즈 정리)'})); });
+    try {
+      await dpPost({act:'batch', bid:'split-' + Date.now().toString(36), via:'사이즈 정리', ops});
+      toast(`${todo.length}줄 나눴어요`); closeSheet(); render();
+    } catch (e) { $('spS').disabled = false; dpErr(e); }
+  };
+}
 function dpRow(x, inner, act, v) { return `<button class="row" style="width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--edge);gap:8px" data-act="${act}" data-v="${esc(v)}">${inner}</button>`; }
 function vDp() {
   const adm = admin(); if (!PR.data && !PR.loading) prLoad(); lsLoad(); dpLoad();
@@ -1902,6 +1958,7 @@ function vDp() {
   if (DP.tab === 'stock') {
     h += `<div class="row" style="gap:6px;margin-bottom:8px">${vmFloors().map(f => `<button class="pill ${DP.floor === f.id ? 'on' : ''}" data-act="dpFl" data-v="${f.id}">${esc(f.name)}</button>`).join('')}<span class="grow"></span>${dpZones(DP.floor).length ? '<button class="pill on" data-act="dpNew">+ DP 등록</button>' : ''}</div>`;
     if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`; else if (!DPS.loaded) h += '<div class="mut" style="font-size:12px;margin:0 2px 6px">최신 DP 불러오는 중…</div>';
+    { const nb = dpList().filter(x => x.fl !== 'keep' && dpSizeTag(x)).length; if (nb) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;border:1.5px solid #e8a33d" data-act="dpSplit"><span class="grow"><b>🧹 사이즈 묶음 정리 필요 ${nb}줄</b><div class="mut" style="font-size:12px">'표시'에 사이즈를 몰아 적은 줄 → 사이즈별로 나누기</div></span><span class="mut">›</span></button>`; }
     const zs = dpZones(DP.floor), all = dpList().filter(x => x.fl === DP.floor);
     if (!zs.length) return h + `<div class="card empty">${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} DP는 준비 중이에요.<br><span style="font-size:12px">VMD 지도가 올라가면 같이 채울게요</span></div>`;
     const tot = all.reduce((a, x) => a + (+x.qty || 0), 0), noSize = all.filter(x => !x.size).length;
@@ -1911,7 +1968,7 @@ function vDp() {
       const l = all.filter(x => x.zone === z.id); 
       const op = DP.open.has(z.id), q = l.reduce((a, x) => a + (+x.qty || 0), 0);
       h += `<div class="card" style="padding:${op ? '10px 14px 4px' : '0 14px'}"><div class="row" style="gap:8px"><button class="row grow" style="gap:8px;text-align:left;padding:${op ? '0' : '13px 0'};min-width:0" data-act="dpZ" data-v="${esc(z.id)}"><span class="mut" style="font-size:12px;width:12px">${op ? '▾' : '▸'}</span><b class="grow" style="font-size:14.5px">${esc(zoneName(DP.floor, z.id))}</b><span class="mut" style="font-size:12px;white-space:nowrap">${l.length ? `${l.length}줄 · ` : ''}${q}개</span></button><button class="link" data-act="dpNew" data-v="${esc(z.id)}">+ 추가</button></div>`
-        + (!op ? '' : l.map(x => dpRow(x, `<span class="grow"><span style="font-size:13.5px;font-weight:650">${x.tag ? `<span style="color:var(--dan);font-size:11px">${esc(x.tag)}</span> ` : ''}${esc(x.name)}</span><br><span class="mut" style="font-size:12px">${esc(x.color || '컬러 미입력')} · ${x.size ? esc(x.size) : '<span style="color:#b86e00">사이즈 미입력</span>'}</span></span><b style="font-size:15px">${x.qty}</b><span class="mut">›</span>`, 'dpEdit', x.id)).join('') || '<div class="mut" style="font-size:12px;padding:8px 0">등록된 DP 없음</div>') + '</div>';
+        + (!op ? '' : dpProdGroups(l, z.id) || '<div class="mut" style="font-size:12px;padding:8px 0">등록된 DP 없음</div>') + '</div>';
     }
     return h;
   }
@@ -2205,6 +2262,8 @@ document.addEventListener('click', async e => {
     case 'slRe': delete SL.data[SL.range]; SL.err = ''; break;
     case 'slKey': { const k = ($('slKey') || {}).value || ''; if (!k.trim()) { toast('비밀번호를 입력해 주세요', true); return; } ls.set('salesKey', k.trim()); SL.err = ''; SL.data = {}; break; }
     case 'dpZ': DP.open.has(v) ? DP.open.delete(v) : DP.open.add(v); break;
+    case 'dpP': DP.popen.has(v) ? DP.popen.delete(v) : DP.popen.add(v); break;
+    case 'dpSplit': if (!PR.data) { toast('제품 목록을 불러오는 중이에요', true); return; } dpSplitSheet(); return;
     case 'dpZall': if (v === '1') dpZones(DP.floor).forEach(z => DP.open.add(z.id)); else DP.open.clear(); break;
     case 'guide': S.tab = 'manual'; scrollTo(0, 0); break;
     case 'ckPart': S.ckPart = v; break;

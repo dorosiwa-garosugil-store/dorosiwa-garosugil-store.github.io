@@ -335,7 +335,7 @@ function saveDp_(b) {
   if (b.act === 'batch') {   // Claude가 사이트 파일(dp-pending.json)에 준비한 변경 묶음 — 한 번만 반영
     const done = JSON.parse(P.getProperty('DP_BATCHES') || '[]');
     if (!b.bid || done.indexOf(b.bid) >= 0) return dpAll_();
-    (b.ops || []).forEach(function (op) { try { saveDp_(Object.assign({}, op, {by: s_(by, 12) + '(Claude 준비)'})); } catch (e) {} });
+    (b.ops || []).forEach(function (op) { try { saveDp_(Object.assign({}, op, {by: s_(by, 12) + (b.via ? '(' + s_(b.via, 10) + ')' : '(Claude 준비)')})); } catch (e) {} });
     done.push(b.bid); P.setProperty('DP_BATCHES', JSON.stringify(done.slice(-200)));
     return dpAll_();
   }
