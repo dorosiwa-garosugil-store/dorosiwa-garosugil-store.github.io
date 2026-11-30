@@ -300,7 +300,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-9';
+const APP_VER = '2026.11.30-10';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1982,7 +1982,7 @@ function vDp() {
   if (DP.tab === 'stock') {
     h += `<div class="row" style="gap:6px;margin-bottom:8px">${vmFloors().map(f => `<button class="pill ${DP.floor === f.id ? 'on' : ''}" data-act="dpFl" data-v="${f.id}">${esc(f.name)}</button>`).join('')}<span class="grow"></span>${dpZones(DP.floor).length ? '<button class="pill on" data-act="dpNew">+ DP 등록</button>' : ''}</div>`;
     if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`; else if (!DPS.loaded) h += '<div class="mut" style="font-size:12px;margin:0 2px 6px">최신 DP 불러오는 중…</div>';
-    { const nb = dpList().filter(x => x.fl === DP.floor && dpSizeTag(x)).length; if (nb) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;border:1.5px solid #e8a33d" data-act="dpSplit"><span class="grow"><b>🧹 ${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} 사이즈 묶음 정리 필요 ${nb}줄</b><div class="mut" style="font-size:12px">'표시'에 사이즈를 몰아 적은 줄 → 사이즈별로 나누기</div></span><span class="mut">›</span></button>`; }
+    { const nb = DPS.loaded && !DPS.err ? dpList().filter(x => x.fl === DP.floor && dpSizeTag(x)).length : 0; if (nb) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;border:1.5px solid #e8a33d" data-act="dpSplit"><span class="grow"><b>🧹 ${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} 사이즈 묶음 정리 필요 ${nb}줄</b><div class="mut" style="font-size:12px">'표시'에 사이즈를 몰아 적은 줄 → 사이즈별로 나누기</div></span><span class="mut">›</span></button>`; }
     const zs = dpZones(DP.floor), all = dpList().filter(x => x.fl === DP.floor);
     if (!zs.length) return h + `<div class="card empty">${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} DP는 준비 중이에요.<br><span style="font-size:12px">VMD 지도가 올라가면 같이 채울게요</span></div>`;
     const tot = all.reduce((a, x) => a + (+x.qty || 0), 0), noSize = all.filter(x => !x.size).length;
@@ -2287,7 +2287,7 @@ document.addEventListener('click', async e => {
     case 'slKey': { const k = ($('slKey') || {}).value || ''; if (!k.trim()) { toast('비밀번호를 입력해 주세요', true); return; } ls.set('salesKey', k.trim()); SL.err = ''; SL.data = {}; break; }
     case 'dpZ': DP.open.has(v) ? DP.open.delete(v) : DP.open.add(v); break;
     case 'dpP': DP.popen.has(v) ? DP.popen.delete(v) : DP.popen.add(v); break;
-    case 'dpSplit': if (!PR.data) { toast('제품 목록을 불러오는 중이에요', true); return; } dpSplitSheet(); return;
+    case 'dpSplit': if (!DPS.loaded || DPS.loading) { toast('최신 DP 불러오는 중이에요 · 잠시 후 다시 눌러 주세요', true); return; } if (!PR.data) { toast('제품 목록을 불러오는 중이에요', true); return; } dpSplitSheet(); return;
     case 'dpZall': if (v === '1') dpZones(DP.floor).forEach(z => DP.open.add(z.id)); else DP.open.clear(); break;
     case 'guide': S.tab = 'manual'; scrollTo(0, 0); break;
     case 'ckPart': S.ckPart = v; break;
