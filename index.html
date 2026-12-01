@@ -301,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.11.30-19';
+const APP_VER = '2026.12.01-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1710,7 +1710,7 @@ function dpSheet(x, zone) {
   $('dpC').onclick = closeSheet;
   $('dpS').onclick = async () => {
     const v = pickVal(), qv = $('dpQ').value.trim(), qty = qv === '' ? 1 : Math.max(0, Math.round(+qv || 0)); if (!v.name) { toast('제품을 골라 주세요', true); return; }
-    if (/^(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?)([.,/·\s]+(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?))+$/i.test($('dpT').value.trim()) || /모든/.test($('dpT').value)) { toast('위치 메모에는 사이즈를 적지 말아 주세요 (사이즈별로 따로 입력)', true); return; }
+    if (/^(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?)([.,/·\s]+(XS|S|M|L|XL|2XL|FREE|\d{2,3}[A-G]?))+$/i.test($('dpT').value.trim()) || /모든/.test($('dpT').value) || dpSizeTag({pid:v.pid, color:v.color, size:v.size, qty:1, tag:$('dpT').value.trim()})) { toast('위치 메모에는 사이즈·컬러를 적지 말아 주세요 (하나씩 따로 입력)', true); return; }
     if (multi) {
       if (!v.color && $('pkC') && $('pkC').tagName === 'SELECT' && $('pkC').options.length > 1) { toast('컬러를 골라 주세요', true); return; }
       const parts = multi.map((sz, i) => [sz, $('ms' + i).value.trim()]).filter(([, q]) => q !== '').map(([sz, q]) => [sz, Math.max(0, Math.round(+q || 0))]);
@@ -2038,34 +2038,49 @@ function dpTagSizes(x) {   // '표시'를 그 제품의 사이즈 목록으로 �
   if (tk.length >= 2 && tk.every(k => SZ_TOK.test(k.replace(/\s+/g, '')) || /^BIG\s*\w+$/i.test(k))) return {sizes:tk.map(k => byP(k) || k.toUpperCase())};
   return null;
 }
-function dpSizeTag(x) { const r = dpTagSizes(x); return r && r.sizes.length >= 1 && (r.all || r.sizes.length >= 2) ? r : null; }
+function dpTagVars(x) {   // '표시'에 컬러·사이즈를 몰아 적은 것 → [{c, s}] (컬러 목록 · 슬림/볼륨 × S-M/L-XL · S-M/L-XL→M,L 포함)
+  const t = String(x.tag || '').trim(); if (!t) return null;
+  const p = x.pid && PR.data && PR.data.items.find(y => y.id === x.pid), psz = (p && p.sizes) || [], pcol = (p && p.colors) || [];
+  const tk = t.split(/[\/.,·]+/).map(k => k.trim()).filter(Boolean);
+  if (tk.length >= 2 && pcol.length) { const cs = tk.map(k => pcol.find(c => normK(c) === normK(k))); if (cs.every(Boolean)) return {vars:[...new Set(cs)].map(c => ({c, s:x.size || ''}))}; }
+  if (psz.length) {
+    const tt = t.split(/[\/\s,.·]+/).filter(Boolean).map(szNorm), comp = sz => sz.split(/[\/()\s]+/).filter(k => k && !/^\d+$/.test(k)).map(szNorm);
+    const hits = psz.filter(sz => comp(sz).length >= 2 && comp(sz).every(k => tt.includes(k)));
+    if (hits.length >= 2 && tt.every(z => hits.some(sz => comp(sz).includes(z)))) return {vars:hits.map(sz => ({c:x.color || '', s:sz}))};
+    if (tk.length >= 2) { const m = tk.map(k => psz.find(sz => szNorm(sz) === szNorm(k)) || (h => h.length === 1 ? h[0] : null)(psz.filter(sz => k.split('-').map(szNorm).includes(szNorm(sz))))); if (m.every(Boolean) && new Set(m).size === m.length) return {vars:m.map(sz => ({c:x.color || '', s:sz}))}; }
+  }
+  const r = dpTagSizes(x); if (!r || !r.sizes.length || !(r.all || r.sizes.length >= 2)) return null;
+  return {all:r.all, vars:[...new Set(r.sizes)].map(sz => ({c:x.color || '', s:sz}))};
+}
+function dpSizeTag(x) { const r = dpTagVars(x); return r && r.vars.length && (r.all || r.vars.length >= 2) ? r : null; }
 function dpSplitPlan(x) {
   const st = dpSizeTag(x); if (!st) return null;
-  const sizes = [...new Set(st.sizes)];
-  const even = sizes.length && x.qty % sizes.length === 0 ? x.qty / sizes.length : null;
-  return {x, sizes, qty:sizes.map(() => even), auto:even != null && !st.all};
+  const vars = st.vars, multiC = new Set(vars.map(v => v.c)).size > 1, multiS = new Set(vars.map(v => v.s)).size > 1;
+  vars.forEach(v => v.label = [multiC ? v.c : '', multiS || !multiC ? v.s : ''].filter(Boolean).join(' ') || v.s || v.c);
+  const even = vars.length && x.qty % vars.length === 0 ? x.qty / vars.length : null;
+  return {x, vars, qty:vars.map(() => even), auto:even != null && !st.all};
 }
 function dpSplitSheet() {
   const fl = DP.floor, flName = (vmFloors().find(f => f.id === fl) || {}).name || fl;
-  const plans = dpList().filter(x => x.fl === fl).map(dpSplitPlan).filter(p => p && p.sizes.length);
+  const plans = dpList().filter(x => x.fl === fl).map(dpSplitPlan).filter(p => p && p.vars.length);
   if (!plans.length) { toast(`${flName}은 정리할 줄이 없어요`); return; }
   sheet(`<h2>🧹 ${esc(flName)} 사이즈 묶음 정리 ${plans.length}줄</h2><div class="mut" style="font-size:12.5px;margin-bottom:6px">'표시'에 사이즈를 몰아 적은 줄을 사이즈마다 따로 나눠요. 칸에 사이즈별 실제 개수를 넣어 주세요 (0이나 빈칸이면 그 사이즈는 안 만듦). 자동으로 채운 칸은 '총 수량 ÷ 사이즈 수'라서 확인 필요.</div>
    <div class="row" style="gap:6px;margin-bottom:4px"><button class="btn sm grow" id="spAll">전체 체크</button><button class="btn sm grow" id="spNone">전체 해제</button></div>
    ${plans.map((p, i) => `<div style="padding:9px 0;border-top:1px solid var(--edge)"><div class="row" style="gap:6px"><input type="checkbox" id="sp${i}" ${p.auto ? 'checked' : ''} style="width:20px;height:20px"><div class="grow"><b style="font-size:13px">${esc(p.x.name)}</b> <span class="mut" style="font-size:12px">${esc(p.x.color)} · ${esc(flName)} ${esc(zoneName(p.x.fl, p.x.zone))}</span><div style="font-size:12px;color:#b86e00">지금: 사이즈 ${esc(p.x.size || '-')} · 표시 '${esc(p.x.tag)}' · ${p.x.qty}개</div></div></div>
-     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 0 26px">${p.sizes.map((sz, k) => `<label style="display:flex;align-items:center;gap:3px;font-size:12.5px">${esc(sz)} <input type="number" inputmode="numeric" min="0" id="sq${i}_${k}" value="${p.qty[k] == null ? '' : p.qty[k]}" style="width:52px;padding:5px;text-align:center" oninput="document.getElementById('sp${i}').checked=true"></label>`).join('')}</div></div>`).join('')}
+     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 0 26px">${p.vars.map((vv, k) => `<label style="display:flex;align-items:center;gap:3px;font-size:12.5px">${esc(vv.label)} <input type="number" inputmode="numeric" min="0" id="sq${i}_${k}" value="${p.qty[k] == null ? '' : p.qty[k]}" style="width:52px;padding:5px;text-align:center" oninput="document.getElementById('sp${i}').checked=true"></label>`).join('')}</div></div>`).join('')}
    <div class="row" style="margin-top:14px;gap:8px"><button class="btn grow" id="spC">취소</button><button class="btn pri grow" id="spS" style="flex:2">체크한 줄 나누기</button></div>`);
   $('spC').onclick = closeSheet;
   $('spAll').onclick = () => plans.forEach((p, i) => $('sp' + i).checked = true);
   $('spNone').onclick = () => plans.forEach((p, i) => $('sp' + i).checked = false);
   $('spS').onclick = async () => {
     const todo = [];
-    plans.forEach((p, i) => { if (!$('sp' + i).checked) return; const parts = p.sizes.map((sz, k) => [sz, Math.max(0, Math.round(+$(`sq${i}_${k}`).value || 0))]).filter(([, q]) => q > 0); if (parts.length) todo.push([p, parts]); });
+    plans.forEach((p, i) => { if (!$('sp' + i).checked) return; const parts = p.vars.map((vv, k) => [vv, Math.max(0, Math.round(+$(`sq${i}_${k}`).value || 0))]).filter(([, q]) => q > 0); if (parts.length) todo.push([p, parts]); });
     if (!todo.length) { toast('체크된 줄이 없어요 — 줄마다 사이즈별 개수를 넣으면 체크돼요', true); return; }
     if (!(await ask(`${todo.length}줄을 사이즈별로 나눌까요?`, '나누기'))) return;
     toast('나누는 중… (최대 1분 · 화면 닫지 말기)');   // ask() 확인 창이 이 시트를 덮어서 버튼이 이미 없음
     const ops = [];
-    todo.forEach(([p, parts], j) => { const [first, ...rest] = parts, base = {...p.x, tag:''}; ops.push({act:'edit', lite:true, item:{...base, size:first[0], qty:first[1]}, where:'사이즈 묶음 정리'});
-      rest.forEach(([sz, q], k) => ops.push({act:'add', lite:true, item:{...base, id:'d' + Date.now().toString(36) + j + '_' + k, size:sz, qty:q}, where:zoneName(base.fl, base.zone) + ' (사이즈 정리)'})); });
+    todo.forEach(([p, parts], j) => { const [first, ...rest] = parts, base = {...p.x, tag:''}; ops.push({act:'edit', lite:true, item:{...base, color:first[0].c, size:first[0].s, qty:first[1]}, where:'사이즈 묶음 정리'});
+      rest.forEach(([vv, q], k) => ops.push({act:'add', lite:true, item:{...base, id:'d' + Date.now().toString(36) + j + '_' + k, color:vv.c, size:vv.s, qty:q}, where:zoneName(base.fl, base.zone) + ' (사이즈 정리)'})); });
     try {
       await dpPost({act:'batch', bid:'split-' + Date.now().toString(36), via:'사이즈 정리', ops});
       const left = todo.filter(([p]) => { const r = dpList().find(y => y.id === p.x.id); return !r || dpSizeTag(r); }).length;
@@ -2085,7 +2100,7 @@ function vDp() {
   if (DP.tab === 'stock') {
     h += `<div class="row" style="gap:6px;margin-bottom:8px">${vmFloors().map(f => `<button class="pill ${DP.floor === f.id ? 'on' : ''}" data-act="dpFl" data-v="${f.id}">${esc(f.name)}</button>`).join('')}<span class="grow"></span>${dpZones(DP.floor).length ? '<button class="pill on" data-act="dpNew">+ DP 등록</button>' : ''}</div>`;
     if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`; else if (!DPS.loaded) h += '<div class="mut" style="font-size:12px;margin:0 2px 6px">최신 DP 불러오는 중…</div>';
-    { const nb = DPS.loaded && !DPS.err ? dpList().filter(x => x.fl === DP.floor && dpSizeTag(x)).length : 0; if (nb) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;border:1.5px solid #e8a33d" data-act="dpSplit"><span class="grow"><b>🧹 ${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} 사이즈 묶음 정리 필요 ${nb}줄</b><div class="mut" style="font-size:12px">'표시'에 사이즈를 몰아 적은 줄 → 사이즈별로 나누기</div></span><span class="mut">›</span></button>`; }
+    { const nb = DPS.loaded && !DPS.err ? dpList().filter(x => x.fl === DP.floor && dpSizeTag(x)).length : 0; if (nb) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;border:1.5px solid #e8a33d" data-act="dpSplit"><span class="grow"><b>🧹 ${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} 사이즈·컬러 묶음 정리 필요 ${nb}줄</b><div class="mut" style="font-size:12px">'표시'에 사이즈·컬러를 몰아 적은 줄 → 하나씩 나누기</div></span><span class="mut">›</span></button>`; }
     const zs = dpZones(DP.floor), all = dpList().filter(x => x.fl === DP.floor);
     if (!zs.length) return h + `<div class="card empty">${esc((vmFloors().find(f => f.id === DP.floor) || {}).name || '')} DP는 준비 중이에요.<br><span style="font-size:12px">VMD 지도가 올라가면 같이 채울게요</span></div>`;
     const tot = all.reduce((a, x) => a + (+x.qty || 0), 0), noSize = all.filter(x => !x.size).length;
