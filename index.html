@@ -301,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.01-2';
+const APP_VER = '2026.12.01-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1035,12 +1035,46 @@ function prTypesHtml(i) {
   if (i.types_text) return `<div style="font-size:13.5px;font-weight:650">${esc(i.types_text)}</div>`;
   return '';
 }
+/* 검색 공통: 띄어쓰기·대소문자 무시 · 초성(ㅊㅁㄹ) · 헷갈리는 모음(헤/해, 예/얘, 외/왜/웨) · 영어↔한글 이름(Heritage=헤리티지) · 한글 자판인데 영어로 친 것(gpfl → 헤리) */
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const choOf = t => [...t].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+const VFOLD = {1:5, 3:7, 10:15, 11:15};   // ㅐ→ㅔ ㅒ→ㅖ ㅙ,ㅚ→ㅞ
+const vfold = t => [...t].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; if (c < 0 || c >= 11172) return ch; const j = Math.floor(c % 588 / 28); return VFOLD[j] == null ? ch : String.fromCharCode(0xAC00 + c - j * 28 + VFOLD[j] * 28); }).join('');
+const EN_KO = {heritage:'헤리티지', banded:'밴디드', banding:'밴딩', bralette:'브라렛', check:'체크', cheeky:'치키', cotton:'코튼', cut:'컷', garments:'가먼트', line:'라인', long:'롱', lounge:'라운지', lyocell:'리오셀', minimal:'미니멀', modal:'모달', pajama:'파자마', panties:'팬티', set:'세트', shorts:'쇼츠', snap:'스냅', solid:'솔리드', stripe:'스트라이프', wireless:'와이어리스 노와이어', coolshot:'쿨샷', cool:'쿨', shot:'샷', chumer:'츠메르', thermo:'써모', touch:'터치', airy:'에어리', air:'에어', seamless:'심리스', tube:'튜브', top:'탑', bra:'브라', soft:'소프트', comfort:'컴포트', support:'서포트', sports:'스포츠', sport:'스포츠', crop:'크롭', basic:'베이직', simple:'심플', lace:'레이스', strap:'스트랩', layer:'레이어', fullshot:'풀샷', mold:'몰드', leggings:'레깅스', silk:'실크', satin:'새틴', waffle:'와플', flower:'플라워', black:'블랙', white:'화이트', beige:'베이지', gray:'그레이', grey:'그레이', pink:'핑크', blue:'블루', navy:'네이비', ivory:'아이보리', cream:'크림', brown:'브라운', charcoal:'차콜', khaki:'카키', mint:'민트', sand:'샌드', red:'레드', tmh:'테이크미홈', 'takemehome':'테이크미홈', take:'테이크', home:'홈'};
+const KO_EN = {}; Object.entries(EN_KO).forEach(([e, k]) => k.split(' ').forEach(w => (KO_EN[w] = KO_EN[w] || []).push(e)));
+const sNorm = t => vfold(String(t || '').toLowerCase().replace(/[\s\[\]()·,./_-]+/g, ''));
+function sText(raw) {   // 찾을 글 + 영어↔한글 바꾼 이름
+  const r = String(raw || ''), ext = [];
+  (r.toLowerCase().match(/[a-z]+/g) || []).forEach(w => EN_KO[w] && ext.push(EN_KO[w]));
+  Object.keys(KO_EN).forEach(k => r.includes(k) && ext.push(KO_EN[k].join('')));
+  const t = sNorm(r + ext.join(''));
+  return {t, cho:choOf(t)};
+}
+const KB_EN = 'rRseEfaqQtTdwWczxvgkoiOjpuPhynbml', KB_KO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ';
+function kbToKo(q) {   // 영어 자판으로 친 한글 → 한글 (gpflxlwl → 헤리티지)
+  const J = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JC = {'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ'}, T = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ', TC = {'ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ'};
+  const js = [...q].map(c => { const i = KB_EN.indexOf(c); return i < 0 ? c : KB_KO[i]; }); let out = '', i = 0;
+  const isV = c => J.includes(c), isC = c => CHO.includes(c);
+  while (i < js.length) {
+    const c = js[i];
+    if (isC(c) && isV(js[i + 1])) {
+      let v = js[i + 1], k = i + 2; if (JC[v + js[k]]) { v = JC[v + js[k]]; k++; }
+      let t = '';
+      if (isC(js[k]) && T.includes(js[k]) && !isV(js[k + 1])) { t = js[k]; k++; if (isC(js[k]) && TC[t + js[k]] && !isV(js[k + 1])) { t = TC[t + js[k]]; k++; } }
+      out += String.fromCharCode(0xAC00 + CHO.indexOf(c) * 588 + J.indexOf(v) * 28 + Math.max(0, T.indexOf(t))); i = k;
+    } else { out += c; i++; }
+  }
+  return out;
+}
+function sMatch(q) {   // 검색어 → (원래 글 → 맞음?)
+  const raw = String(q || '').trim(); if (!raw) return () => true;
+  const qs = [sNorm(raw)]; if (/^[a-z]+$/i.test(raw.replace(/\s/g, ''))) { const k = kbToKo(raw.replace(/\s/g, '')); if (/[가-힣]/.test(k)) qs.push(sNorm(k)); }
+  const cho = /^[ㄱ-ㅎ\s]+$/.test(raw) ? raw.replace(/\s/g, '') : '';
+  return text => { const s = sText(text); return qs.some(x => s.t.includes(x)) || (cho && s.cho.includes(cho)); };
+}
 function prList() {
   const d = PR.data, q = PR.q.trim().toLowerCase().replace(/\s+/g, '');
-  const isCho = /^[ㄱ-ㅎ]+$/.test(q);   // 초성만 입력하면 초성으로 찾기 (예: ㅊㅁㄹ → 츠메르)
-  const hit = p => { if (!q) return true; const t = (p.name + p.colors.join('') + p.sizes.join('') + ((p.info && p.info.feat) || []).join('') + Object.keys((p.info && p.info.types) || {}).join('')).toLowerCase().replace(/\s+/g, ''); return t.includes(q) || (isCho && choOf(t).includes(q)); };
+  const m = sMatch(PR.q), hit = p => !q || m([p.name, p.colors.join(' '), p.sizes.join(' '), ((p.info && p.info.feat) || []).join(' '), Object.keys((p.info && p.info.types) || {}).join(' ')].join(' '));
   let h = '';
   for (const c of d.categories) {
     if (PR.cat !== 'all' && PR.cat !== c.id) continue;
@@ -1205,7 +1239,7 @@ const locSort = (a, b) => String(a.loc).localeCompare(String(b.loc)) || String(a
 const stockOf = pid => (D.stock || []).filter(s => s.pid === pid);
 const pName = pid => { const p = PR.data && PR.data.items.find(x => x.id === pid); return p ? p.name : pid; };
 function locSummary(pid) { const l = [...new Set(stockOf(pid).map(s => s.loc.replace(/\(\d+\)$/, '')))].sort(); return l.length > 3 ? `${l[0]} ~ ${l[l.length - 1]}` : l.join(', '); }
-function skHit(s, q) { if (!q) return true; return (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
+function skHit(s, q) { if (!q) return true; return sMatch(SK.q)([pName(s.pid), s.loc, s.size, s.colors.join(' '), locInfo(s.loc)].join(' ')) || (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
 /* 재고 수량: 기준 = stock-qty.json (다울포스 엑셀) / 직원 수정 = 서버 '재고 수량' 시트 (기준 시각 이후 수정만 반영) */
 const QT = {base:null, over:{}, loading:false, at:0, err:'', log:null, logLoading:false, pos:null, posErr:''};
 async function qtLoad(force) {
@@ -2253,7 +2287,7 @@ function manCard(m, rd, q) {
 }
 function manListHtml() {
   const list = C().manuals || [], rd = manReadSet(), q = (S.manQ || '').trim();
-  if (q) { const ql = q.toLowerCase(), hit = list.filter(m => [m.title, m.desc, m.body].join(' ').toLowerCase().includes(ql));
+  if (q) { const ql = q.toLowerCase(), sm = sMatch(q), hit = list.filter(m => [m.title, m.desc, m.body].join(' ').toLowerCase().includes(ql) || sm([m.title, m.desc, m.body].join(' ')));
     return hit.length ? `<div class="mut" style="font-size:12px;margin:0 2px 6px">'${esc(q)}' 검색 결과 ${hit.length}개</div>` + hit.map(m => manCard(m, rd, q)).join('') : `<div class="card empty">'${esc(q)}'이(가) 들어간 매뉴얼이 없어요.</div>`; }
   const keys = MAN_GROUPS.map(g => g[0]);
   return [...MAN_GROUPS, ['', '기타']].map(([k, t]) => { const l = list.filter(m => k ? m.group === k : !keys.includes(m.group)); return l.length ? `<div class="mut" style="font-weight:750;font-size:12.5px;margin:14px 4px 6px">${t}</div>` + l.map(m => manCard(m, rd)).join('') : ''; }).join('') || '<div class="card empty">등록된 매뉴얼이 없어요.</div>';
