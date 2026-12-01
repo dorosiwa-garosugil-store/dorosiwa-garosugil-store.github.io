@@ -301,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.01-5';
+const APP_VER = '2026.12.01-6';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1894,20 +1894,26 @@ function qdForm(it, after) {
 const QDP = {list:null, at:0, running:false};
 async function qdpLoad() { if (QDP.at && Date.now() - QDP.at < 120000) return; QDP.at = Date.now(); try { QDP.list = ((await (await fetch('qd-pending.json?t=' + Date.now())).json()).batches || []); } catch (e) { QDP.list = []; } if (S.tab === 'stock') render(); }
 const qdpLeft = bt => bt.items.filter(it => !QD.list.some(x => x.b === it.b && String(x.memo || '').startsWith(bt.tag)));
+const qdpDone = bt => (bt.done || []).filter(b => qdOpenB(b).length);   // 포스와 맞아서 처리 완료할 바코드
 function qdpCard() {
   if (!admin() || !QT.pos || !ckUrl()) return ''; qdpLoad(); if (!QDP.list || !QD.loaded) return '';
-  return QDP.list.map(bt => { const l = qdpLeft(bt); return l.length ? `<div class="card" style="border:2px solid var(--ink);padding:12px 14px"><b>🤖 Claude가 준비한 수량 다름 신고 ${l.length}건</b><div class="mut" style="font-size:12.5px;margin-top:3px">${esc(bt.note || '')}</div><button class="btn pri" style="width:100%;margin-top:10px" data-act="qdpRun" data-v="${esc(bt.bid)}">${QDP.running ? '올리는 중…' : '반영하기'}</button></div>` : ''; }).join('');
+  return QDP.list.map(bt => { const l = qdpLeft(bt), dn = qdpDone(bt); return l.length + dn.length ? `<div class="card" style="border:2px solid var(--ink);padding:12px 14px"><b>🤖 Claude가 준비한 수량 다름 신고 ${l.length}건${dn.length ? ` · 처리 완료 ${dn.length}건` : ''}</b><div class="mut" style="font-size:12.5px;margin-top:3px">${esc(bt.note || '')}</div><button class="btn pri" style="width:100%;margin-top:10px" data-act="qdpRun" data-v="${esc(bt.bid)}">${QDP.running ? '올리는 중…' : '반영하기'}</button></div>` : ''; }).join('');
 }
 async function qdpRun(bid) {
   const bt = (QDP.list || []).find(x => x.bid === bid); if (!bt || QDP.running) return;
   if (!S.me) { toast('설정에서 내 이름을 먼저 골라 주세요', true); return; }
-  const l = qdpLeft(bt); if (!l.length) return;
-  if (!(await ask(`수량 다름 신고 ${l.length}건을 올릴까요?\n\n신고자는 ${S.me}님으로, 포스 수량은 지금 수량으로 기록돼요.`, '올리기'))) return;
+  const l = qdpLeft(bt), dn = qdpDone(bt); if (!l.length && !dn.length) return;
+  if (!(await ask(`수량 다름 신고 ${l.length}건을 올릴까요?${dn.length ? `\n포스와 맞는 ${dn.length}건은 처리 완료로 바꿔요.` : ''}\n\n신고자는 ${S.me}님으로, 포스 수량은 지금 수량으로 기록돼요.`, '올리기'))) return;
   QDP.running = true; render(); let ok = 0, fail = 0;
   for (const it of l) {
     try { const j = await (await fetch(ckUrl(), {method:'POST', body:JSON.stringify({kind:'qdiff', act:'add', by:S.me, b:it.b, name:it.name, c:it.c, s:it.s, pos:(QT.pos.map[it.b] ?? 0), real:it.real, memo:it.memo})})).json(); if (!j.ok) throw Error(j.error); QD.list = j.qd || QD.list; ok++; }
     catch (e) { fail++; }
-    if ((ok + fail) % 5 === 0) toast(`올리는 중… ${ok + fail}/${l.length}`);
+    if ((ok + fail) % 5 === 0) toast(`올리는 중… ${ok + fail}/${l.length + dn.length}`);
+  }
+  for (const b of dn) {
+    try { const j = await (await fetch(ckUrl(), {method:'POST', body:JSON.stringify({kind:'qdiff', act:'done', by:S.me, b})})).json(); if (!j.ok) throw Error(j.error); QD.list.forEach(x => { if (x.b === b && !x.done) x.done = true; }); ok++; }
+    catch (e) { fail++; }
+    if ((ok + fail) % 5 === 0) toast(`올리는 중… ${ok + fail}/${l.length + dn.length}`);
   }
   QDP.running = false; QD.at = Date.now(); toast(fail ? `${ok}건 올렸어요 · ${fail}건 실패 (다시 누르면 남은 것만 올려요)` : `${ok}건 모두 올렸어요`, !!fail); render();
 }
