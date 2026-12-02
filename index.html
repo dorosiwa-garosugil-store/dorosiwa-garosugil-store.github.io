@@ -301,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.02-2';
+const APP_VER = '2026.12.02-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2254,8 +2254,9 @@ addEventListener('hashchange', render);
 document.addEventListener('click', async e => {
   const me = e.target.closest('[data-me]');
   if (me) { S.me = me.dataset.me; ls.set('me', S.me); closeSheet(); render(); return; }
-  const tb = e.target.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; scrollTo(0, 0); render(); return; }
+  const tb = e.target.closest('[data-tab]'); if (tb) { NAV.trail = []; S.tab = tb.dataset.tab; scrollTo(0, 0); render(); return; }
   const a = e.target.closest('[data-act]'); if (!a) return; const v = a.dataset.v;
+  NAV.tab = S.tab; NAV.y = scrollY;   // 화면 이동 전 위치 (뒤로 오면 그 위치로)
   switch (a.dataset.act) {
     case 'pickMe': pickMe(); return;
     case 'rfGo': S.tab = 'dp'; DP.tab = 'stock'; scrollTo(0, 0); break;
@@ -2378,8 +2379,16 @@ document.addEventListener('click', async e => {
     case 'saveAll': saveAll(); return;
     case 'discardAll': discardAll(); return;
   }
-  render();
+  render(); navScroll();
 });
+/* 뒤로 가면 보던 위치로: 화면을 옮길 때 이전 화면·스크롤을 쌓아 두고, 바로 전 화면으로 돌아오면 그 위치로 */
+const NAV = {tab:'', y:0, trail:[]};
+function navScroll() {
+  if (!NAV.tab || S.tab === NAV.tab) return;
+  const t = NAV.trail, i = t.map(x => x.tab).lastIndexOf(S.tab);
+  if (i >= 0 && i >= t.length - 3) { const y = t[i].y; t.length = i; requestAnimationFrame(() => scrollTo(0, y)); }
+  else { t.push({tab:NAV.tab, y:NAV.y}); if (t.length > 12) t.shift(); }
+}
 let lastLoad = Date.now();
 addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && unlocked()) { T = now(); if (S.tab === 'check' || S.tab === 'todo') ckLoad(true); render(); if (!S.dirty && !S.edit && Date.now() - lastLoad > 60000) { lastLoad = Date.now(); loadData(); } } });
