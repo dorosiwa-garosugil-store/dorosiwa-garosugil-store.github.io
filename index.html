@@ -301,7 +301,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.02-4';
+const APP_VER = '2026.12.02-5';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2166,7 +2166,7 @@ function viewer(n) {
   v.innerHTML = `<div class="vtop"><b class="grow">${esc(n.title)}</b><button class="btn sm" id="vClose">닫기</button></div><div class="vbody">${n.body ? (/^## /m.test(n.body) ? `<div style="width:100%;max-width:820px">${richBody(n.body)}</div>` : `<div class="card" style="width:100%;max-width:820px;white-space:pre-wrap;line-height:1.7;font-size:14px">${esc(n.body)}</div>`) : ''}${(n.images || []).map((src, i) => `<img src="${esc(src)}" loading="${i < 2 ? 'eager' : 'lazy'}" alt="${i + 1}쪽"${n.small ? ' style="max-width:340px"' : ''}>`).join('')}</div>`;
   v.style.display = 'flex'; document.body.style.overflow = 'hidden';
   if (n.body && /^@check /m.test(n.body) && ckUrl()) { TD.at = 0; tdLoad(); }
-  $('vClose').onclick = () => { v.style.display = 'none'; document.body.style.overflow = ''; };
+  $('vClose').onclick = () => { v.style.display = 'none'; document.body.style.overflow = ''; if (!typing()) render(); };
 }
 function noticeSheet(n) {
   sheet(`<h2>${n ? '공지 수정' : '공지 작성'}</h2><label class="f">제목</label><input type="text" id="nt" maxlength="100" value="${esc(n ? n.title : '')}"><label class="f">내용</label><textarea id="nb" maxlength="2000" style="min-height:170px">${esc(n ? n.body : '')}</textarea>
@@ -2348,8 +2348,8 @@ document.addEventListener('click', async e => {
       if (ch.length) setTimeout(() => { let first = null; document.querySelectorAll('#viewer details[data-t]').forEach(d => { const t = d.dataset.t; if (!ch.includes(t)) { if (!msec) d.open = false; return; }
         const sm = d.querySelector('summary'); sm.insertAdjacentHTML('afterbegin', '<span class="secdot"></span>'); sm.insertAdjacentHTML('beforeend', ' <small style="color:var(--dan);font-weight:750;font-size:11.5px">수정됨</small>'); if (!first) first = d;
         const mark = () => { if (d.open) { manSecRead(m, t); const dd = d.querySelector('.secdot'); if (dd) dd.remove(); } }; d.addEventListener('toggle', mark); });
-        if (first && !msec) { first.open = true; manSecRead(m, first.dataset.t); const dd = first.querySelector('.secdot'); if (dd) dd.remove(); }
-        const d0 = document.querySelector('#viewer details[data-t]'); if (d0) d0.insertAdjacentHTML('beforebegin', `<div style="background:rgba(229,56,59,.08);color:var(--dan);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:8px"><span class="secdot"></span>바뀐 부분 ${ch.length}곳 — 빨간 점 섹션만 보면 돼요</div>`);
+        if (!msec) document.querySelectorAll('#viewer details[data-t]').forEach(d => { if (!ch.includes(d.dataset.t)) return; d.open = true; manSecRead(m, d.dataset.t); const dd = d.querySelector('.secdot'); if (dd) dd.remove(); });   // 바뀐 섹션은 전부 펼쳐 보여 주고 읽음 처리 (한 번 열면 빨간 점 사라짐)
+        const d0 = document.querySelector('#viewer details[data-t]'); if (d0) d0.insertAdjacentHTML('beforebegin', `<div style="background:rgba(229,56,59,.08);color:var(--dan);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:8px"><span class="secdot"></span>바뀐 부분 ${ch.length}곳 — '수정됨' 섹션만 보면 돼요</div>`);
         if (first && !msec) setTimeout(() => first.scrollIntoView({block:'center'}), 50); }, 30); const q = S.tab === 'manual' && (S.manQ || '').trim().toLowerCase(); if (q) setTimeout(() => document.querySelectorAll('#viewer details').forEach(d => { if (d.textContent.toLowerCase().includes(q)) d.open = true; }), 30); if (msec) setTimeout(() => { const d = [...document.querySelectorAll('#viewer details')].find(x => (x.querySelector('summary') || {}).textContent.includes(msec)); if (d) { d.open = true; d.scrollIntoView({block:'start'}); } }, 40); if (S.tab === 'manual') { const el = $('manList'); if (el) el.innerHTML = manListHtml(); } } return; }
     case 'go': if (v === 'ckhist') CKH.data = null; if (v === 'todo') tdLoad(); if (v === 'log') { LG.date = T.date; LG.day = null; LG.err = ''; LG.draft = null; } S.tab = v; scrollTo(0, 0); break;
     case 'myMonth': S.tab = 'month'; S.mView = 'mine'; scrollTo(0, 0); break;
