@@ -274,9 +274,11 @@ function monthDays(key) {
 }
 const dayInfo = date => monthDays(date.slice(0, 7)).find(x => x.date === date);
 const pubDaily = date => { const d = D.daily[date]; return d && d.published ? csOverlay(date, d) : null; };
+const csHours = date => (typeof csList === 'function' ? csList() : []).filter(c => c.date === date && c.kind === 'consult').map(c => parseInt(c.time, 10)).filter(x => x >= C().hours.open && x < C().hours.close);
 function csOverlay(date, dl) {
-  if (!dl || !dl.assign) return dl; const who = C().consultBy || '안희진', a = dl.assign[who]; if (!a) return dl;
-  const hs = (typeof csList === 'function' ? csList() : []).filter(c => c.date === date && c.kind === 'consult').map(c => parseInt(c.time, 10)).filter(x => x >= C().hours.open && x < C().hours.close);
+  if (!dl || !dl.assign || dl.updated) return dl;   // 12/3: 관리자가 저장한 날은 저장한 그대로 (예약 시간 덮어쓰지 않음 — 대신 경고로 알림)
+  const who = C().consultBy || '안희진', a = dl.assign[who]; if (!a) return dl;
+  const hs = csHours(date);
   if (!hs.length) return dl; const b = [...a]; let ch = false;
   hs.forEach(x => { const i = x - C().hours.open; if (b[i] && !['컨설팅', '미팅'].includes(b[i])) { b[i] = '컨설팅'; ch = true; } else if (!b[i]) { b[i] = '컨설팅'; ch = true; } });
   return ch ? {...dl, assign:{...dl.assign, [who]:b}} : dl;
@@ -301,7 +303,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.02-5';
+const APP_VER = '2026.12.03-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -712,6 +714,7 @@ function warnHtml(d, A) {
     if (P.includes('2F 캐셔') && f2 > 0 && !v.includes('2F 캐셔')) w.push(`${hr}시 · 2층 캐셔 없음`);
     const un = v.filter(x => x === '미배정').length; if (un) w.push(`${hr}시 · 미배정 ${un}명`);
   });
+  { const who = C().consultBy || '안희진'; [...new Set(csHours(S.dDate))].forEach(hr => { const p = (A[who] || [])[hr - C().hours.open]; if (p && !['컨설팅', '미팅'].includes(p)) w.push(`${hr}시 · 컨설팅 예약 있음 (${who} ${p})`); }); }
   if (P.includes('휴게')) d.on.forEach(x => { if (x.sh.e - x.sh.s >= 6) { const br = (A[x.name] || []).filter(p => p === '휴게').length; if (br !== 1) w.push(`${x.name} · 휴게 ${br}시간 (기준 1시간)`); } });
   return w.length ? `<details ${w.length <= 3 ? 'open' : ''}><summary class="warn" style="cursor:pointer;list-style:none">⚠ 확인 필요 ${w.length}건</summary>${w.map(x => `<div class="warn">${esc(x)}</div>`).join('')}</details>` : '<div class="okm">배치 경고 없음</div>';
 }
