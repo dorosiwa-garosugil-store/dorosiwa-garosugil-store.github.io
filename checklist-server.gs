@@ -394,7 +394,7 @@ function visits_(sid) {
     else if (String(d || '').trim() === '' && lastD && (str('name') || str('handle') || ts)) ds = lastD;
     if (!ds) {   // 날짜·이름·시간 다 비고 지급 품목만 있는 줄 = 바로 위 방문의 추가 품목
       const pv = out[out.length - 1], gx = [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-'; }).join(' ');
-      if (pv && lastD && String(d || '').trim() === '' && gx) pv.gift = pv.gift ? pv.gift + ', ' + gx : gx;
+      if (pv && lastD && String(d || '').trim() === '' && str('gift') && str('gift') !== '-') pv.gift = pv.gift ? pv.gift + ', ' + gx : gx;
       return;
     }
     if (ts) lastT = ts; else ts = lastT;
