@@ -303,7 +303,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.03-1';
+const APP_VER = '2026.12.08-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1076,12 +1076,14 @@ function sMatch(q) {   // 검색어 → (원래 글 → 맞음?)
   const cho = /^[ㄱ-ㅎ\s]+$/.test(raw) ? raw.replace(/\s/g, '') : '';
   return text => { const s = sText(text); return qs.some(x => s.t.includes(x)) || (cho && s.cho.includes(cho)); };
 }
+const prShown = () => { const hid = new Set(PR.data.categories.filter(c => c.hidden).map(c => c.id)); return PR.data.items.filter(p => !hid.has(p.cat)); };
 function prList() {
   const d = PR.data, q = PR.q.trim().toLowerCase().replace(/\s+/g, '');
   const m = sMatch(PR.q), hit = p => !q || m([p.name, p.colors.join(' '), p.sizes.join(' '), ((p.info && p.info.feat) || []).join(' '), Object.keys((p.info && p.info.types) || {}).join(' ')].join(' '));
   let h = '';
   for (const c of d.categories) {
     if (PR.cat !== 'all' && PR.cat !== c.id) continue;
+    if (PR.cat === 'all' && c.hidden) continue;
     const list = d.items.filter(p => p.cat === c.id && hit(p)); if (!list.length) continue;
     h += `<div style="font-weight:750;font-size:15px;margin:16px 2px 8px">${esc(c.name)} <span class="mut" style="font-weight:500">${list.length}</span></div>`;
     if (c.id === 'tmh') {
@@ -1129,12 +1131,12 @@ function vPDetail() {
 function vProduct() {
   if (!PR.data && !PR.loading && !PR.err) prLoad();
   qtLoad();
-  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">판매 제품</b>${PR.data ? `<span class="mut">${PR.data.items.length}종</span>` : ''}</div>`;
+  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">판매 제품</b>${PR.data ? `<span class="mut">${prShown().length}종</span>` : ''}</div>`;
   if (PR.err) return h + `<div class="warn">${esc(PR.err)}</div><button class="btn" style="width:100%" data-act="prReload">다시 불러오기</button>`;
   if (!PR.data) return h + '<div class="card empty">불러오는 중…</div>';
   const d = PR.data;
   h += `<input type="text" id="prQ" value="${esc(PR.q)}" placeholder="제품명 · 컬러 · 사이즈 · 체형 검색" autocomplete="off">`;
-  h += `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px -2px 0;padding:0 2px 2px;scrollbar-width:none">${[{id:'all', name:'전체'}, ...d.categories].map(c => `<button class="pill ${PR.cat === c.id ? 'on' : ''}" style="flex:0 0 auto" data-act="prCat" data-v="${c.id}">${esc(c.name)} <span style="opacity:.6">${c.id === 'all' ? d.items.length : d.items.filter(p => p.cat === c.id).length}</span></button>`).join('')}</div>`;
+  h += `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px -2px 0;padding:0 2px 2px;scrollbar-width:none">${[{id:'all', name:'전체'}, ...d.categories].map(c => `<button class="pill ${PR.cat === c.id ? 'on' : ''}" style="flex:0 0 auto" data-act="prCat" data-v="${c.id}">${esc(c.name)} <span style="opacity:.6">${c.id === 'all' ? prShown().length : d.items.filter(p => p.cat === c.id).length}</span></button>`).join('')}</div>`;
   h += `<div id="plist">${prList()}</div>`;
   if (d.source) h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">${esc(d.source)}</div>`;
   return h;
@@ -1314,7 +1316,7 @@ function skList() {
     return Object.entries(g).map(([k, l]) => { const m = k.match(/SG(\d)-(\d+)/); return `<div class="card" style="padding:10px 14px"><div style="font-weight:750;margin-bottom:4px">${m ? `${m[1]}층 · ${+m[2]}번 랙` : esc(k)} <span class="mut" style="font-weight:500">${l.length}</span></div>${l.map(s => `<div style="padding:8px 0;border-top:1px solid var(--edge);font-size:13px"><div class="row" style="gap:8px;align-items:flex-start"><b style="flex:0 0 96px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px${adm ? ';cursor:pointer' : ''}" ${adm ? `data-act="skEdit" data-v="${esc(s.id)}"` : ''}>${esc(s.loc)}</b><div class="grow"><div style="font-weight:650">${esc(pName(s.pid))} · ${esc(s.size)}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${s.colors.map(c => qtChip(qtFind(s.pid, c, s.size), c)).join('')}</div></div></div></div>`).join('')}</div>`; }).join('');
   }
   let h = '';
-  for (const c of PR.data.categories) {
+  for (const c of PR.data.categories.filter(c => !c.hidden)) {
     const ps = PR.data.items.filter(p => p.cat === c.id).map(p => ({p, rows:stockOf(p.id).filter(s => (skHit(s, q) || (q && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort)})).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
     if (!ps.length) continue;
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">${esc(c.name)}</div>`;
