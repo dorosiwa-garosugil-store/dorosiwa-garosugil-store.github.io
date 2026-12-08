@@ -303,7 +303,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.08-1';
+const APP_VER = '2026.12.08-2';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1304,6 +1304,17 @@ function qtEditSheet(b) {
     $('qc').onclick = closeSheet; if ($('qd')) $('qd').onclick = () => qdForm(it); qdLoad(); return; }
   toast(`${qtLabel(it).join(' ')} · ${qtOf(it).qty}개 (포스 연결이 안 돼서 상품 안내서 기준 수량)`);
 }
+const skGroups = l => { const g = []; l.forEach(s => { const last = g[g.length - 1]; if (last && last.loc === s.loc && last.pid === s.pid) last.l.push(s); else g.push({loc:s.loc, pid:s.pid, l:[s]}); }); return g; };
+function skGrpHtml(gr, showName, low) {
+  const adm = admin(), p = PR.data && PR.data.items.find(x => x.id === gr.pid), ord = p ? p.sizes : [];
+  const by = {}; gr.l.forEach(s => s.colors.forEach(c => (by[c] = by[c] || []).push(s.size)));
+  const cols = (p ? p.colors.filter(c => by[c]) : []).concat(Object.keys(by).filter(c => !p || !p.colors.includes(c)));
+  const lines = cols.map(c => { const zs = [...new Set(by[c])].sort((a, b) => { const x = /^(\d\d)([A-F])$/.exec(a), y = /^(\d\d)([A-F])$/.exec(b); return x && y ? (x[1] - y[1]) || x[2].localeCompare(y[2]) : ord.indexOf(a) - ord.indexOf(b); }).filter(z => !low || (qtFind(gr.pid, c, z) && qtOf(qtFind(gr.pid, c, z)).qty <= 3)); if (!zs.length) return ''; return `<div style="margin-top:5px"><div style="font-size:12px;font-weight:650;margin-bottom:3px">${esc(c)}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${zs.map(z => qtChip(qtFind(gr.pid, c, z), z)).join('')}</div></div>`; }).join('');
+  if (!lines) return '';
+  return `<div class="row" style="padding:8px 0;border-top:1px solid var(--edge);gap:8px;align-items:flex-start;font-size:13px">
+      <div style="flex:0 0 96px${adm ? ';cursor:pointer' : ''}" ${adm ? `data-act="skGrp" data-v="${esc(gr.l.map(s => s.id).join(','))}"` : ''}><b style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--soft);border-radius:6px;padding:2px 6px">${esc(gr.loc)}</b><div class="mut" style="font-size:10.5px;margin-top:3px">${esc(locInfo(gr.loc))}</div></div>
+      <div class="grow">${showName ? `<div style="font-weight:650">${esc(pName(gr.pid))}</div>` : ''}${lines}</div></div>`;
+}
 function skList() {
   const q = SK.q.trim().toLowerCase().replace(/\s+/g, ''), adm = admin(), all = D.stock || [], low = SK.low;
   const lowRow = s => s.colors.some(c => { const it = qtFind(s.pid, c, s.size); return it && qtOf(it).qty <= 3; });
@@ -1313,7 +1324,7 @@ function skList() {
   if (SK.mode === 'loc') {
     const list = all.filter(s => skHit(s, q) && (!low || lowRow(s))).sort(locSort); if (!list.length) return '<div class="card empty">찾는 위치가 없어요.</div>';
     const g = {}; list.forEach(s => { const k = s.loc.slice(0, 6); (g[k] = g[k] || []).push(s); });
-    return Object.entries(g).map(([k, l]) => { const m = k.match(/SG(\d)-(\d+)/); return `<div class="card" style="padding:10px 14px"><div style="font-weight:750;margin-bottom:4px">${m ? `${m[1]}층 · ${+m[2]}번 랙` : esc(k)} <span class="mut" style="font-weight:500">${l.length}</span></div>${l.map(s => `<div style="padding:8px 0;border-top:1px solid var(--edge);font-size:13px"><div class="row" style="gap:8px;align-items:flex-start"><b style="flex:0 0 96px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px${adm ? ';cursor:pointer' : ''}" ${adm ? `data-act="skEdit" data-v="${esc(s.id)}"` : ''}>${esc(s.loc)}</b><div class="grow"><div style="font-weight:650">${esc(pName(s.pid))} · ${esc(s.size)}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${s.colors.map(c => qtChip(qtFind(s.pid, c, s.size), c)).join('')}</div></div></div></div>`).join('')}</div>`; }).join('');
+    return Object.entries(g).map(([k, l]) => { const m = k.match(/SG(\d)-(\d+)/); return `<div class="card" style="padding:10px 14px"><div style="font-weight:750;margin-bottom:4px">${m ? `${m[1]}층 · ${+m[2]}번 랙` : esc(k)} <span class="mut" style="font-weight:500">${new Set(l.map(s => s.loc)).size}칸</span></div>${skGroups(l).map(gr => skGrpHtml(gr, true, low)).join('')}</div>`; }).join('');
   }
   let h = '';
   for (const c of PR.data.categories.filter(c => !c.hidden)) {
@@ -1322,7 +1333,7 @@ function skList() {
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">${esc(c.name)}</div>`;
     h += ps.map(({p, rows}) => { const open = !!q || low || SK.open === p.id;
       return `<div class="card" style="padding:0;overflow:hidden"><button class="row" style="width:100%;text-align:left;padding:11px 14px;gap:10px" data-act="skOpen" data-v="${esc(p.id)}">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex:0 0 42px;background:#f3f2ef">` : '<span style="width:42px;height:42px;flex:0 0 42px;border-radius:8px;background:var(--soft)"></span>'}<div class="grow"><div style="font-weight:700;font-size:14px;line-height:1.3">${esc(p.name)}</div><div class="mut" style="font-size:12px;margin-top:2px">📍 ${esc(locSummary(p.id) || '위치 미등록')}</div><div style="display:flex;gap:5px;align-items:center;margin-top:3px">${qtSumBadge(p.id)}</div></div><span class="mut">${open ? '⌃' : '⌄'}</span></button>
-        ${open ? `<div style="padding:0 14px 10px">${rows.map(row).join('')}${adm ? `<button class="btn sm" style="margin-top:8px" data-act="skAdd" data-v="${esc(p.id)}">+ 위치 추가</button>` : ''}</div>` : ''}</div>`; }).join('');
+        ${open ? `<div style="padding:0 14px 10px">${skGroups(rows).map(gr => skGrpHtml(gr, false, low)).join('')}${adm ? `<button class="btn sm" style="margin-top:8px" data-act="skAdd" data-v="${esc(p.id)}">+ 위치 추가</button>` : ''}</div>` : ''}</div>`; }).join('');
   }
   /* 안내서에 없는 상품 (다울포스 재고에만 있음) */
   const ex = {}; qtItems().filter(i => !i.pid).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
@@ -2300,6 +2311,7 @@ document.addEventListener('click', async e => {
     case 'qtEdit': qtEditSheet(v); return;
     case 'qtXls': qtExport(); return;
     case 'skOpen': SK.open = SK.open === v ? null : v; break;
+    case 'skGrp': { const ids = v.split(','), l = (D.stock || []).filter(x => ids.includes(x.id)); if (l.length === 1) { stockSheet(l[0]); return; } sheet(`<h2>위치 수정</h2><div class="mut">${esc(l[0] ? l[0].loc + ' · ' + pName(l[0].pid) : '')}</div><div class="mut" style="font-size:12px;margin:6px 0">고칠 사이즈를 누르세요</div><div class="row" style="flex-wrap:wrap;gap:5px">${l.map(s => `<button class="pill" data-act="skEdit" data-v="${esc(s.id)}">${esc(s.size)} · ${esc(s.colors.join('/'))}</button>`).join('')}</div>`); return; }
     case 'skEdit': { const it = (D.stock || []).find(x => x.id === v); if (it) stockSheet(it); return; }
     case 'skAdd': stockSheet(null, v); return;
     case 'skMove': stockMoveSheet(); return;
