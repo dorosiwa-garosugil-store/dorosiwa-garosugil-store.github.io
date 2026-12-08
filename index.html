@@ -303,7 +303,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.08-2';
+const APP_VER = '2026.12.08-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1336,7 +1336,7 @@ function skList() {
         ${open ? `<div style="padding:0 14px 10px">${skGroups(rows).map(gr => skGrpHtml(gr, false, low)).join('')}${adm ? `<button class="btn sm" style="margin-top:8px" data-act="skAdd" data-v="${esc(p.id)}">+ 위치 추가</button>` : ''}</div>` : ''}</div>`; }).join('');
   }
   /* 안내서에 없는 상품 (다울포스 재고에만 있음) */
-  const ex = {}; qtItems().filter(i => !i.pid).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
+  const ex = {}; qtItems().filter(i => !i.pid && !i.hide).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
   const exl = Object.entries(ex).filter(([n, l]) => (!q || (n + l.map(i => i.c + i.s).join('')).toLowerCase().replace(/\s+/g, '').includes(q)) && (!low || l.some(i => qtOf(i).qty <= 3)));
   if (exl.length) {
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">안내서 외 상품 <span class="mut" style="font-weight:500;font-size:12px">위치 미등록</span></div>`;
