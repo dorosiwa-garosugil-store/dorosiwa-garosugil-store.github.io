@@ -303,7 +303,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.08-3';
+const APP_VER = '2026.12.08-4';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1245,7 +1245,9 @@ const locSort = (a, b) => String(a.loc).localeCompare(String(b.loc)) || String(a
 const stockOf = pid => (D.stock || []).filter(s => s.pid === pid);
 const pName = pid => { const p = PR.data && PR.data.items.find(x => x.id === pid); return p ? p.name : pid; };
 function locSummary(pid) { const l = [...new Set(stockOf(pid).map(s => s.loc.replace(/\(\d+\)$/, '')))].sort(); return l.length > 3 ? `${l[0]} ~ ${l[l.length - 1]}` : l.join(', '); }
-function skHit(s, q) { if (!q) return true; return sMatch(SK.q)([pName(s.pid), s.loc, s.size, s.colors.join(' '), locInfo(s.loc)].join(' ')) || (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
+const skBq = () => { const v = (SK.q || '').replace(/\s+/g, ''); return /^\d{4,}$/.test(v) ? v : ''; };
+const skBHit = (pid, c, z, bq) => { const it = qtFind(pid, c, z); return !!it && String(it.b).includes(bq); };
+function skHit(s, q) { if (!q) return true; const bq = skBq(); if (bq) return s.colors.some(c => skBHit(s.pid, c, s.size, bq)); return sMatch(SK.q)([pName(s.pid), s.loc, s.size, s.colors.join(' '), locInfo(s.loc)].join(' ')) || (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
 /* 재고 수량: 기준 = stock-qty.json (다울포스 엑셀) / 직원 수정 = 서버 '재고 수량' 시트 (기준 시각 이후 수정만 반영) */
 const QT = {base:null, over:{}, loading:false, at:0, err:'', log:null, logLoading:false, pos:null, posErr:''};
 async function qtLoad(force) {
@@ -1309,7 +1311,7 @@ function skGrpHtml(gr, showName, low) {
   const adm = admin(), p = PR.data && PR.data.items.find(x => x.id === gr.pid), ord = p ? p.sizes : [];
   const by = {}; gr.l.forEach(s => s.colors.forEach(c => (by[c] = by[c] || []).push(s.size)));
   const cols = (p ? p.colors.filter(c => by[c]) : []).concat(Object.keys(by).filter(c => !p || !p.colors.includes(c)));
-  const lines = cols.map(c => { const zs = [...new Set(by[c])].sort((a, b) => { const x = /^(\d\d)([A-F])$/.exec(a), y = /^(\d\d)([A-F])$/.exec(b); return x && y ? (x[1] - y[1]) || x[2].localeCompare(y[2]) : ord.indexOf(a) - ord.indexOf(b); }).filter(z => !low || (qtFind(gr.pid, c, z) && qtOf(qtFind(gr.pid, c, z)).qty <= 3)); if (!zs.length) return ''; return `<div style="margin-top:5px"><div style="font-size:12px;font-weight:650;margin-bottom:3px">${esc(c)}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${zs.map(z => qtChip(qtFind(gr.pid, c, z), z)).join('')}</div></div>`; }).join('');
+  const lines = cols.map(c => { const zs = [...new Set(by[c])].sort((a, b) => { const x = /^(\d\d)([A-F])$/.exec(a), y = /^(\d\d)([A-F])$/.exec(b); return x && y ? (x[1] - y[1]) || x[2].localeCompare(y[2]) : ord.indexOf(a) - ord.indexOf(b); }).filter(z => (!low || (qtFind(gr.pid, c, z) && qtOf(qtFind(gr.pid, c, z)).qty <= 3)) && (!skBq() || skBHit(gr.pid, c, z, skBq()))); if (!zs.length) return ''; return `<div style="margin-top:5px"><div style="font-size:12px;font-weight:650;margin-bottom:3px">${esc(c)}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${zs.map(z => qtChip(qtFind(gr.pid, c, z), z)).join('')}</div></div>`; }).join('');
   if (!lines) return '';
   return `<div class="row" style="padding:8px 0;border-top:1px solid var(--edge);gap:8px;align-items:flex-start;font-size:13px">
       <div style="flex:0 0 96px${adm ? ';cursor:pointer' : ''}" ${adm ? `data-act="skGrp" data-v="${esc(gr.l.map(s => s.id).join(','))}"` : ''}><b style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--soft);border-radius:6px;padding:2px 6px">${esc(gr.loc)}</b><div class="mut" style="font-size:10.5px;margin-top:3px">${esc(locInfo(gr.loc))}</div></div>
@@ -1328,7 +1330,7 @@ function skList() {
   }
   let h = '';
   for (const c of PR.data.categories.filter(c => !c.hidden)) {
-    const ps = PR.data.items.filter(p => p.cat === c.id).map(p => ({p, rows:stockOf(p.id).filter(s => (skHit(s, q) || (q && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort)})).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
+    const ps = PR.data.items.filter(p => p.cat === c.id).map(p => ({p, rows:stockOf(p.id).filter(s => (skHit(s, q) || (q && !skBq() && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort)})).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
     if (!ps.length) continue;
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">${esc(c.name)}</div>`;
     h += ps.map(({p, rows}) => { const open = !!q || low || SK.open === p.id;
@@ -1337,7 +1339,7 @@ function skList() {
   }
   /* 안내서에 없는 상품 (다울포스 재고에만 있음) */
   const ex = {}; qtItems().filter(i => !i.pid && !i.hide).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
-  const exl = Object.entries(ex).filter(([n, l]) => (!q || (n + l.map(i => i.c + i.s).join('')).toLowerCase().replace(/\s+/g, '').includes(q)) && (!low || l.some(i => qtOf(i).qty <= 3)));
+  const exl = Object.entries(ex).filter(([n, l]) => (!q || (n + l.map(i => i.c + i.s + i.b).join('')).toLowerCase().replace(/\s+/g, '').includes(q)) && (!low || l.some(i => qtOf(i).qty <= 3)));
   if (exl.length) {
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">안내서 외 상품 <span class="mut" style="font-weight:500;font-size:12px">위치 미등록</span></div>`;
     h += exl.map(([n, l]) => { const key = 'x:' + n, open = !!q || low || SK.open === key, t = l.reduce((a, i) => a + Math.max(0, qtOf(i).qty), 0), z = l.filter(i => qtOf(i).qty <= 0).length;
@@ -1437,7 +1439,7 @@ function vStock() {
   const adm = admin();
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">판매 재고</b><span class="mut">${(D.stock || []).length}칸</span></div>`;
   if (!PR.data) return h + `<div class="card empty">${PR.err ? esc(PR.err) : '불러오는 중…'}</div>`;
-  h += `<input type="text" id="skQ" value="${esc(SK.q)}" placeholder="제품명 · 위치(SG1-03) · 사이즈 · 컬러 검색" autocomplete="off">`;
+  h += `<input type="text" id="skQ" value="${esc(SK.q)}" placeholder="제품명 · 바코드 · 위치(SG1-03) · 사이즈 · 컬러 검색" autocomplete="off">`;
   h += `<div class="seg" style="margin-top:10px">${[['prod', '제품별'], ['loc', '위치별 (랙 순서)']].map(([k, l]) => `<button data-act="skMode" data-v="${k}" class="${SK.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (QT.pos) h += `<div class="mut" style="font-size:12px;margin:2px 2px 8px">🟢 포스 실시간 수량 · ${posTime()} 기준 (몇 분마다 자동 갱신)</div>`;
   if (QT.pos) { qdLoad(); const n = new Set(qdOpen().map(x => x.b)).size; if (n || admin()) h += `<button class="card row" style="width:100%;text-align:left;padding:10px 14px;${n ? 'border:1.5px solid #e8a33d' : ''}" data-act="qdList"><span class="grow"><b>⚠️ 수량 상이 확인 필요 ${n}건</b><div class="mut" style="font-size:12px">${admin() ? '목록 · 처리 완료 · 엑셀 (본사 수정 요청용)' : '신고된 상품 목록'}</div></span><span class="mut">›</span></button>`; }
