@@ -276,9 +276,11 @@ const dayInfo = date => monthDays(date.slice(0, 7)).find(x => x.date === date);
 const pubDaily = date => { const d = D.daily[date]; return d && d.published ? csOverlay(date, d) : null; };
 const csHours = date => (typeof csList === 'function' ? csList() : []).filter(c => c.date === date && c.kind === 'consult').map(c => parseInt(c.time, 10)).filter(x => x >= C().hours.open && x < C().hours.close);
 function csOverlay(date, dl) {
-  if (!dl || !dl.assign || dl.updated) return dl;   // 12/3: 관리자가 저장한 날은 저장한 그대로 (예약 시간 덮어쓰지 않음 — 대신 경고로 알림)
+  if (!dl || !dl.assign) return dl;
   const who = C().consultBy || '안희진', a = dl.assign[who]; if (!a) return dl;
-  const hs = csHours(date);
+  // 12/10: 관리자가 저장할 때 이미 보였던 예약 시간(csSeen)은 저장한 그대로, 저장 뒤 새로 생긴 예약만 '컨설팅' 자동 표시
+  const seen = dl.updated && Array.isArray(dl.csSeen) ? dl.csSeen : [];
+  const hs = csHours(date).filter(h => !seen.includes(h));
   if (!hs.length) return dl; const b = [...a]; let ch = false;
   hs.forEach(x => { const i = x - C().hours.open; if (b[i] && !['컨설팅', '미팅'].includes(b[i])) { b[i] = '컨설팅'; ch = true; } else if (!b[i]) { b[i] = '컨설팅'; ch = true; } });
   return ch ? {...dl, assign:{...dl.assign, [who]:b}} : dl;
@@ -303,7 +305,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.08-7';
+const APP_VER = '2026.12.10-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -725,7 +727,7 @@ function edStart() {
 }
 async function edSave(pub) {
   if (pub && !(await ask('이 조닝을 직원에게 공개할까요?', '공개'))) return;
-  const date = S.edit.date, body = {published:pub, assign:clone(S.edit.assign), updated:new Date().toISOString()};
+  const date = S.edit.date, body = {published:pub, assign:clone(S.edit.assign), updated:new Date().toISOString(), csSeen:[...new Set(csHours(date))]};
   D.daily[date] = body; if (pub) S.edit = null; render();
   write(() => S.db.doc('daily/' + date).set(body), pub ? '조닝 공개로 바뀜' : '조닝 비공개로 보관');
 }
