@@ -374,37 +374,48 @@ function visits_(sid) {
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(sid)) throw Error('시트 주소 오류');
   const cache = CacheService.getScriptCache(), ck = 'VIS_' + sid, hit = cache.get(ck);
   if (hit) return JSON.parse(hit);
-  const v = SpreadsheetApp.openById(sid).getSheets()[0].getDataRange().getValues();
-  let hr = -1; for (let i = 0; i < Math.min(v.length, 6); i++) if (v[i].some(function (c) { return String(c).replace(/\s/g, '') === '방문일자'; })) { hr = i; break; }
-  if (hr < 0) throw Error('명단 형식을 못 찾았어요');
+  const out = [];
+  let found = 0;
+  SpreadsheetApp.openById(sid).getSheets().forEach(function (sh) {   // 12/10: 탭마다(매장 방문형 · 컨설팅형) 다 읽음
+    const v = sh.getDataRange().getValues();
+    let hr = -1; for (let i = 0; i < Math.min(v.length, 10); i++) if (v[i].some(function (c) { return String(c).replace(/\s/g, '') === '방문일자'; })) { hr = i; break; }
+    if (hr < 0) return;
+    found++;
+    visitRows_(v, hr, /컨설팅/.test(sh.getName()) ? '컨설팅' : '', out);
+  });
+  if (!found) throw Error('명단 형식을 못 찾았어요');
+  out.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+  const res = {ok: true, visits: out, at: new Date().toISOString()};
+  cache.put(ck, JSON.stringify(res), 300);
+  return res;
+}
+function visitRows_(v, hr, tabMode, out) {
   const H = v[hr].map(function (c) { return String(c).replace(/\s/g, ''); });
   const col = function (name) { return H.indexOf(name); };
   const C = {date: col('방문일자'), time: col('방문시간'), name: col('이름'), plat: col('플랫폼'), ch: col('채널'), mode: col('진행방식'), handle: col('활동명'), gift: col('지급품목'), opt: col('옵션'), n: col('수량'), size: col('기존사이즈'), ko: col('한국어가능여부'), note: col('비고')};
   const g = function (r, k) { return C[k] < 0 ? '' : r[C[k]]; };
-  const now = new Date(), y = now.getFullYear(), m0 = now.getMonth() + 1, out = [];
+  const now = new Date(), y = now.getFullYear(), m0 = now.getMonth() + 1, start = out.length;
   let lastD = '', lastT = '';   // 12/3: 날짜·시간 칸이 병합돼 첫 줄에만 있는 경우 → 위 줄 날짜·시간을 이어서 씀
   v.slice(hr + 1).forEach(function (r) {
     let d = g(r, 'date'), t = g(r, 'time'), ds = '';
     const str = function (k) { return String(g(r, k) == null ? '' : g(r, k)).trim(); };
     if (d instanceof Date) ds = Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd');
+    else if (/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.test(String(d))) { const q = String(d).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); ds = q[1] + '-' + ('0' + q[2]).slice(-2) + '-' + ('0' + q[3]).slice(-2); }
     else { const mm = String(d).match(/(\d{1,2})\s*[\/.월-]\s*(\d{1,2})/); if (mm) { const mo = +mm[1], yy = mo < m0 - 3 ? y + 1 : y; ds = yy + '-' + ('0' + mo).slice(-2) + '-' + ('0' + mm[2]).slice(-2); } }
     let ts = t instanceof Date ? Utilities.formatDate(t, 'Asia/Seoul', 'HH:mm') : String(t || '').trim();
     const tm = ts.match(/^(\d{1,2}):(\d{2})/); if (tm) ts = ('0' + tm[1]).slice(-2) + ':' + tm[2];
     if (ds) { lastD = ds; lastT = ''; }
     else if (String(d || '').trim() === '' && lastD && (str('name') || str('handle') || ts)) ds = lastD;
     if (!ds) {   // 날짜·이름·시간 다 비고 지급 품목만 있는 줄 = 바로 위 방문의 추가 품목
-      const pv = out[out.length - 1], gx = [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-'; }).join(' ');
+      const pv = out.length > start ? out[out.length - 1] : null, gx = [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-'; }).join(' ');
       if (pv && lastD && String(d || '').trim() === '' && str('gift') && str('gift') !== '-') pv.gift = pv.gift ? pv.gift + ', ' + gx : gx;
       return;
     }
     if (ts) lastT = ts; else ts = lastT;
-    out.push({date: ds, time: ts, name: str('name'), handle: str('handle'), plat: str('plat'), ch: str('ch'), mode: str('mode'),
-      gift: [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-'; }).join(' '),
+    out.push({date: ds, time: ts, name: str('name') === '-' ? '' : str('name'), handle: str('handle'), plat: str('plat'), ch: str('ch'), mode: [tabMode, str('mode')].filter(Boolean).join(' · '),
+      gift: [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-' && x.toUpperCase() !== 'X'; }).join(' '),
       size: str('size') === '-' ? '' : str('size'), ko: str('ko'), note: str('note')});
   });
-  const res = {ok: true, visits: out, at: new Date().toISOString()};
-  cache.put(ck, JSON.stringify(res), 300);
-  return res;
 }
 
 /* ── 다울포스 파트너 API (조회 전용) ──
