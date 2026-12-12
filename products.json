@@ -3169,7 +3169,9 @@
    "sizes": [
     "FREE"
    ],
-   "images": [],
+   "images": [
+    "products/p70-1.jpg"
+   ],
    "alias": "슬리퍼 실내화",
    "info": {
     "price": {
