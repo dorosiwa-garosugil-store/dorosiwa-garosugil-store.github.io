@@ -3018,7 +3018,11 @@
    "sizes": [
     "FREE"
    ],
-   "images": []
+   "images": [
+    "products/p62-1.jpg",
+    "products/p62-2.jpg",
+    "products/p62-3.jpg"
+   ]
   },
   {
    "id": "p63",
