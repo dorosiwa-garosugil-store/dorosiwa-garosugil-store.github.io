@@ -2886,7 +2886,11 @@
     "L",
     "XL"
    ],
-   "images": []
+   "images": [
+    "products/p54-1.jpg",
+    "products/p54-2.jpg",
+    "products/p54-3.jpg"
+   ]
   },
   {
    "id": "p55",
@@ -2958,7 +2962,10 @@
     "75F",
     "80F"
    ],
-   "images": [],
+   "images": [
+    "products/p57-1.jpg",
+    "products/p57-2.jpg"
+   ],
    "alias": "피비에스 수술 후 브라"
   },
   {
