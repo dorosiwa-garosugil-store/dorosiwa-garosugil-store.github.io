@@ -3179,7 +3179,13 @@
     "M",
     "L"
    ],
-   "images": []
+   "images": [
+    "products/p68-1.jpg",
+    "products/p68-2.jpg",
+    "products/p68-3.jpg",
+    "products/p68-4.jpg",
+    "products/p68-5.jpg"
+   ]
   },
   {
    "id": "p69",
@@ -3198,7 +3204,13 @@
     "M",
     "L"
    ],
-   "images": []
+   "images": [
+    "products/p69-1.jpg",
+    "products/p69-2.jpg",
+    "products/p69-3.jpg",
+    "products/p69-4.jpg",
+    "products/p69-5.jpg"
+   ]
   },
   {
    "id": "p70",
