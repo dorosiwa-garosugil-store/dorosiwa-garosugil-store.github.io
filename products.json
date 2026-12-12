@@ -3182,7 +3182,11 @@
     "M",
     "L"
    ],
-   "images": []
+   "images": [
+    "products/p71-1.jpg",
+    "products/p71-2.jpg",
+    "products/p71-3.jpg"
+   ]
   },
   {
    "id": "p72",
@@ -3198,7 +3202,11 @@
     "M",
     "L"
    ],
-   "images": []
+   "images": [
+    "products/p72-1.jpg",
+    "products/p72-2.jpg",
+    "products/p72-3.jpg"
+   ]
   }
  ],
  "infoSource": "직원 상품 교육 자료 (가로수길 플래그십)",
