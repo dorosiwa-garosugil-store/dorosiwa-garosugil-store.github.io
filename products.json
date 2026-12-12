@@ -2907,7 +2907,11 @@
     "L",
     "XL"
    ],
-   "images": []
+   "images": [
+    "products/p55-1.jpg",
+    "products/p55-2.jpg",
+    "products/p55-3.jpg"
+   ]
   },
   {
    "id": "p56",
