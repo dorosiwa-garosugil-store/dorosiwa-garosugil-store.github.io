@@ -3107,7 +3107,11 @@
     "S",
     "M"
    ],
-   "images": []
+   "images": [
+    "products/p67-1.jpg",
+    "products/p67-2.jpg",
+    "products/p67-3.jpg"
+   ]
   },
   {
    "id": "p68",
