@@ -2843,7 +2843,12 @@
     "80D",
     "85D"
    ],
-   "images": []
+   "images": [
+    "products/p52-1.jpg",
+    "products/p52-2.jpg",
+    "products/p52-3.jpg",
+    "products/p52-4.jpg"
+   ]
   },
   {
    "id": "p53",
