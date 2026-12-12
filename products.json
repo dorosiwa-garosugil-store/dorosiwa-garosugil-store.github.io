@@ -2864,7 +2864,12 @@
     "FREE(85-90)",
     "XL(90-95)"
    ],
-   "images": []
+   "images": [
+    "products/p53-1.jpg",
+    "products/p53-2.jpg",
+    "products/p53-3.jpg",
+    "products/p53-4.jpg"
+   ]
   },
   {
    "id": "p54",
