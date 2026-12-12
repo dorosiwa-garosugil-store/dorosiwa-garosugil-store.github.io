@@ -27,6 +27,10 @@
    "name": "어패럴"
   },
   {
+   "id": "goods",
+   "name": "잡화"
+  },
+  {
    "id": "thermo",
    "name": "써모터치"
   },
@@ -3157,7 +3161,7 @@
   },
   {
    "id": "p70",
-   "cat": "pajama",
+   "cat": "goods",
    "name": "베니벨 버니 슬리퍼 (BENIBEL BUNNY SLIPPERS)",
    "colors": [
     "아이보리"
@@ -3166,7 +3170,17 @@
     "FREE"
    ],
    "images": [],
-   "alias": "슬리퍼 실내화"
+   "alias": "슬리퍼 실내화",
+   "info": {
+    "price": {
+     "list": 48000,
+     "store": 40000,
+     "p10": 36000,
+     "p20": 34000,
+     "max": "16.7%"
+    },
+    "note": "행사가 적용 중"
+   }
   },
   {
    "id": "p71",
@@ -3207,6 +3221,52 @@
     "products/p72-2.jpg",
     "products/p72-3.jpg"
    ]
+  },
+  {
+   "id": "p73",
+   "cat": "goods",
+   "name": "베니벨 메이크업 헤어클립 4P (BENIBEL MAKEUP HAIR CLIP)",
+   "colors": [
+    "WHITE & PINK WING"
+   ],
+   "sizes": [
+    "FREE"
+   ],
+   "images": [],
+   "alias": "헤어 클립 핀",
+   "info": {
+    "price": {
+     "list": 22000,
+     "store": 18000,
+     "p10": 16200,
+     "p20": 15300,
+     "max": "18.2%"
+    },
+    "note": "행사가 적용 중"
+   }
+  },
+  {
+   "id": "p74",
+   "cat": "goods",
+   "name": "베니벨 토트백 (BENIBEL TOTE BAG)",
+   "colors": [
+    "그레이"
+   ],
+   "sizes": [
+    "FREE"
+   ],
+   "images": [],
+   "alias": "가방 에코백",
+   "info": {
+    "price": {
+     "list": 32000,
+     "store": 26000,
+     "p10": 23400,
+     "p20": 22100,
+     "max": "18.8%"
+    },
+    "note": "행사가 적용 중"
+   }
   }
  ],
  "infoSource": "직원 상품 교육 자료 (가로수길 플래그십)",
