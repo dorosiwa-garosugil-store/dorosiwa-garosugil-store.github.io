@@ -231,9 +231,7 @@
    "images": [
     "products/p03-1.jpg",
     "products/p03-2.jpg",
-    "products/p03-3.jpg",
-    "products/p03-4.jpg",
-    "products/p03-5.jpg"
+    "products/p03-3.jpg"
    ],
    "info": {
     "code": "P0000QDM · 이지 116099",
@@ -313,9 +311,7 @@
    "images": [
     "products/p04-1.jpg",
     "products/p04-2.jpg",
-    "products/p04-3.jpg",
-    "products/p04-4.jpg",
-    "products/p04-5.jpg"
+    "products/p04-3.jpg"
    ],
    "info": {
     "code": "P0000QDO · 이지 116151",
@@ -451,9 +447,7 @@
    "images": [
     "products/p06-1.jpg",
     "products/p06-2.jpg",
-    "products/p06-3.jpg",
-    "products/p06-4.jpg",
-    "products/p06-5.jpg"
+    "products/p06-3.jpg"
    ],
    "info": {
     "code": "P0000QDN · 이지 116125",
@@ -528,9 +522,7 @@
    "images": [
     "products/p07-1.jpg",
     "products/p07-2.jpg",
-    "products/p07-3.jpg",
-    "products/p07-4.jpg",
-    "products/p07-5.jpg"
+    "products/p07-3.jpg"
    ],
    "info": {
     "code": "P0000QDP · 이지 116187",
@@ -1687,7 +1679,6 @@
     "products/p13-1.jpg",
     "products/p13-2.jpg",
     "products/p13-3.jpg",
-    "products/p13-4.jpg",
     "products/p13-5.jpg"
    ],
    "info": {
@@ -1824,9 +1815,7 @@
    "images": [
     "products/p29-1.jpg",
     "products/p29-2.jpg",
-    "products/p29-3.jpg",
-    "products/p29-4.jpg",
-    "products/p29-5.jpg"
+    "products/p29-3.jpg"
    ],
    "info": {
     "code": "P0000QDR · 이지 116244",
@@ -2043,7 +2032,6 @@
    "cat": "pajama",
    "name": "슬리피 펀칭 파자마 세트",
    "colors": [
-    "버터",
     "네이비",
     "라벤더",
     "화이트",
@@ -2055,7 +2043,6 @@
    ],
    "images": [
     "products/p18-1.jpg",
-    "products/p18-2.jpg",
     "products/p18-3.jpg",
     "products/p18-4.jpg",
     "products/p18-5.jpg",
@@ -2172,7 +2159,7 @@
   },
   {
    "id": "p23",
-   "cat": "pajama",
+   "cat": "off",
    "name": "Minimal Garments Lyocell Stripe Pajama Set (Long)",
    "colors": [
     "아이보리",
@@ -2199,7 +2186,7 @@
   },
   {
    "id": "p24",
-   "cat": "pajama",
+   "cat": "off",
    "name": "Minimal Garments Lyocell Stripe Pajama Set (Shorts)",
    "colors": [
     "아이보리",
@@ -2256,7 +2243,7 @@
   },
   {
    "id": "p26",
-   "cat": "pajama",
+   "cat": "off",
    "name": "Minimal Garments Lounge shorts",
    "colors": [
     "딥그린",
