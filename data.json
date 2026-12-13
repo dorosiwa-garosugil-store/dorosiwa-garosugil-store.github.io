@@ -8044,9 +8044,12 @@
    "id": "c-20261213-1600-naver",
    "date": "2026-12-13",
    "time": "16:00",
-   "who": "임님",
+   "who": "임*민님",
    "memo": "네이버 예약 · [MY FIT NOTE] 1:1 브라 컨설팅",
-   "kind": "consult"
+   "kind": "consult",
+   "people": "",
+   "plat": "",
+   "gift": ""
   }
  ],
  "dp": [
