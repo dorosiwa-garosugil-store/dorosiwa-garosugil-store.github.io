@@ -305,7 +305,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.12-1';
+const APP_VER = '2026.12.13-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2068,11 +2068,23 @@ function dpSplitSheet() {
   };
 }
 function dpRow(x, inner, act, v) { return `<button class="row" style="width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--edge);gap:8px" data-act="${act}" data-v="${esc(v)}">${inner}</button>`; }
+function keepHtml() {
+  let h = '';
+    const all = dpList().filter(x => x.fl === 'keep'), groups = [...new Set([...KEEP_GROUPS, ...all.map(x => x.zone)])];
+    h += `<div class="row" style="gap:6px;margin-bottom:8px"><b class="grow" style="font-size:14px">📦 창고 보관 <span class="mut" style="font-size:12px;font-weight:500">· 판매 재고와 따로 · 줄 누르면 수량 수정</span></b><button class="pill on" data-act="keepNew">+ 추가</button></div>`;
+    if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`;
+    for (const g of groups) {
+      const l = all.filter(x => x.zone === g); if (!l.length && !KEEP_GROUPS.includes(g)) continue;
+      h += `<div class="card" style="padding:10px 14px 4px"><div class="row" style="gap:8px"><b class="grow" style="font-size:14.5px">${esc(g)}</b><span class="mut" style="font-size:12px">${l.reduce((a, x) => a + (+x.qty || 0), 0)}개</span><button class="link" data-act="keepNew" data-v="${esc(g)}">+ 추가</button></div>`
+        + (l.map(x => dpRow(x, `<span class="grow"><span style="font-size:13.5px;font-weight:650">${esc(x.name)}</span><br><span class="mut" style="font-size:12px">${esc(dpSpec(x) || '-')}${x.tag ? ` · ${esc(x.tag)}` : ''}</span></span><b style="font-size:15px">${x.qty}</b><span class="mut">›</span>`, 'keepEdit', x.id)).join('') || '<div class="mut" style="font-size:12px;padding:8px 0">없음</div>') + '</div>';
+    }
+  return h;
+}
 function vDp() {
   const adm = admin(); if (!PR.data && !PR.loading) prLoad(); lsLoad(); dpLoad();
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">DP · 로스 관리</b></div>`;
   const wq = dpOutList().filter(x => x.status === 'wait').length, lw = lsWait();
-  h += `<div class="seg">${[['stock', 'DP 재고'], ['keep', '따로 보관'], ['out', `제외 · 반품${wq ? ` ${wq}` : ''}`], ['loss', `도난 · 불량${lw ? ` <span style="color:var(--dan)">${lw}</span>` : ''}`]].map(([k, l]) => `<button data-act="dpTab" data-v="${k}" class="${DP.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  h += `<div class="seg">${[['stock', 'DP 재고'], ['out', `제외 · 반품${wq ? ` ${wq}` : ''}`], ['loss', `도난 · 불량${lw ? ` <span style="color:var(--dan)">${lw}</span>` : ''}`]].map(([k, l]) => `<button data-act="dpTab" data-v="${k}" class="${DP.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   { const pl = dpPend(), n = pl.reduce((s, x) => s + x.ops.length, 0); if (n) h += `<div class="card" style="border:2px solid var(--ink);padding:12px 14px"><b>🤖 Claude가 준비한 DP 변경 ${n}건</b>${pl.map(x => `<div class="mut" style="font-size:12.5px;margin-top:3px">· ${esc(x.note || '')}</div>`).join('')}<button class="btn pri" style="width:100%;margin-top:8px" data-act="dpBatch">반영하기</button></div>`; }
   if (DP.tab === 'stock' || DP.tab === 'out') { if (QT.pos === null && !QT.loading && !QT.at) qtLoad(); h += rfCard(); if (DP.tab === 'stock' && DPS.loaded) h += lkCard(); }
   if (DP.tab === 'stock') {
@@ -2092,22 +2104,12 @@ function vDp() {
     }
     return h;
   }
-  if (DP.tab === 'keep') {
-    const all = dpList().filter(x => x.fl === 'keep'), groups = [...new Set([...KEEP_GROUPS, ...all.map(x => x.zone)])];
-    h += `<div class="row" style="gap:6px;margin-bottom:8px"><span class="mut grow" style="font-size:12.5px">판매 재고와 따로 관리 · 줄을 누르면 수량 수정</span><button class="pill on" data-act="keepNew">+ 추가</button></div>`;
-    if (DPS.err) h += `<div class="note">${esc(DPS.err)}</div>`;
-    for (const g of groups) {
-      const l = all.filter(x => x.zone === g); if (!l.length && !KEEP_GROUPS.includes(g)) continue;
-      h += `<div class="card" style="padding:10px 14px 4px"><div class="row" style="gap:8px"><b class="grow" style="font-size:14.5px">${esc(g)}</b><span class="mut" style="font-size:12px">${l.reduce((a, x) => a + (+x.qty || 0), 0)}개</span><button class="link" data-act="keepNew" data-v="${esc(g)}">+ 추가</button></div>`
-        + (l.map(x => dpRow(x, `<span class="grow"><span style="font-size:13.5px;font-weight:650">${esc(x.name)}</span><br><span class="mut" style="font-size:12px">${esc(dpSpec(x) || '-')}${x.tag ? ` · ${esc(x.tag)}` : ''}</span></span><b style="font-size:15px">${x.qty}</b><span class="mut">›</span>`, 'keepEdit', x.id)).join('') || '<div class="mut" style="font-size:12px;padding:8px 0">없음</div>') + '</div>';
-    }
-    return h;
-  }
   if (DP.tab === 'out') {
-    const all = dpOutList(), cnt = k => all.filter(x => x.status === k).reduce((a, x) => a + (+x.qty || 0), 0);
+    const all = dpOutList(), kq = dpList().filter(x => x.fl === 'keep').reduce((a, x) => a + (+x.qty || 0), 0), cnt = k => all.filter(x => x.status === k).reduce((a, x) => a + (+x.qty || 0), 0) + (k === 'hold' ? kq : 0);
     h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${[['all', `전체`], ...Object.entries(DP_ST).map(([k, [l]]) => [k, `${l} ${cnt(k)}`])].map(([k, l]) => `<button class="pill ${DP.out === k ? 'on' : ''}" data-act="dpOutF" data-v="${k}">${l}</button>`).join('')}</div>`;
     h += `<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn grow" data-act="dpOutCopy">📋 반품 대기 목록 복사</button><button class="btn grow" data-act="dpOutXls">⬇️ 엑셀</button></div>`;
     const l = all.filter(x => DP.out === 'all' || x.status === DP.out).sort((a, b) => b.date.localeCompare(a.date));
+    if (DP.out === 'hold') { h += keepHtml(); if (!l.length) return h; h += '<div class="mut" style="font-weight:700;font-size:12.5px;margin:12px 2px 6px">DP에서 빼서 보류한 상품</div>'; }
     if (!l.length) return h + `<div class="card empty">${all.length ? '이 상태의 상품이 없어요.' : 'DP에서 제외한 상품이 없어요.<br><span style="font-size:12px">DP 재고에서 줄을 누르고 \'DP 제외\'를 하면 여기로 와요</span>'}</div>`;
     return h + `<div class="card" style="padding:2px 14px">${l.map(x => { const [sl, hu] = DP_ST[x.status] || DP_ST.wait; return `<${true ? `button data-act="dpOutEdit" data-v="${esc(x.id)}"` : 'div'} class="row" style="width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--edge);gap:8px"><span class="grow"><span class="mut" style="font-size:11.5px">${esc(x.date)}${x.from ? ` · ${esc(x.from)}` : ''}</span><br><span style="font-size:13.5px;font-weight:650">${esc(x.name)}</span><br><span class="mut" style="font-size:12px">${esc(dpSpec(x) || '-')} · ${x.qty}개</span></span><span class="chip" style="--h:${hu};--s:55%">${sl}</span></button>`; }).join('')}</div>`;
   }
@@ -2322,7 +2324,7 @@ document.addEventListener('click', async e => {
     case 'skAdd': stockSheet(null, v); return;
     case 'skMove': stockMoveSheet(); return;
     case 'prLoc': SK.q = ''; SK.mode = 'prod'; SK.open = v; S.tab = 'stock'; scrollTo(0, 0); break;
-    case 'dpTab': DP.tab = v; if (v === 'loss') lsLoad(true); else dpLoad(true); break;
+    case 'dpTab': if (v === 'keep') { v = 'out'; DP.out = 'hold'; } DP.tab = v; if (v === 'loss') lsLoad(true); else dpLoad(true); break;
     case 'dpFl': DP.floor = v; break;
     case 'keepNew': if (!PR.data) { toast('제품 목록을 불러오는 중이에요', true); return; } keepSheet(null, v || ''); return;
     case 'keepEdit': { const x = dpList().find(y => y.id === v); if (!x) return; if (!PR.data) { toast('제품 목록을 불러오는 중이에요', true); return; } keepSheet(x); return; }
