@@ -8,7 +8,7 @@
    - 도난·불량: 직원 신고(날짜·유형·DP/판매·제품·컬러·사이즈·수량·메모)와 관리자 최종 확인을 시트 '도난·불량' 탭에 저장 (계속 보관)
    - DP 재고·DP 제외: 전 직원이 등록·수정·삭제·제외 (시트 'DP 재고'·'DP 제외' 탭, 수정 기록은 'DP 수정 기록' 탭, 계속 보관)
    - 체험단 방문 명단: 본사 공유 시트(링크)를 읽어 방문 예약에 자동 표시 (전화번호·건강 정보는 보내지 않음, 5분 캐시)
-   - 다울포스 연동 (11/30): 현재고 · 입고 · 판매 TOP(수량만) · 매출(관리자 키 필요). 원가(매입 단가)는 앱으로 보내지 않음
+   - 다울포스 연동 (11/30): 현재고 · 입고 · 판매 TOP(수량만) · 매출(관리자 키 필요) · 판매단가(소비자가, 12/13). 원가(매입 단가)는 앱으로 보내지 않음
      스크립트 속성(프로젝트 설정 → 스크립트 속성)에 DAOL_ID · DAOL_SECRET · SALES_KEY 를 넣어야 동작
    - 매장 기록: 유동인구·외국인 고객 기록을 구글 시트 "도로시와 가로수길점 매장 기록"에 저장 (계속 보관)
      시트는 처음 기록할 때 내 구글 드라이브에 자동으로 만들어집니다.
@@ -481,11 +481,16 @@ function daolMany_(paths) {   // 여러 건 동시에 (영수증 상세)
 const dnum_ = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
 const kdate_ = d => Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
 function kshift_(ymd, n) { const d = new Date(ymd + 'T12:00:00+09:00'); d.setDate(d.getDate() + n); return kdate_(d); }
-function daolProducts_() {   // 바코드 → [상품명, 규격]
-  const hit = bigGet_('DAOL_PR'); if (hit) return hit;
+function daolProducts_() {   // 바코드 → [상품명, 규격, 판매단가(소비자가)] — 12/13 판매단가 추가 (원가 칸은 API에 없음)
+  const hit = bigGet_('DAOL_PR2'); if (hit) return hit;
   const j = daol_('/v1/products'), m = {};
-  (j.items || []).forEach(function (p) { if (p.barcode) m[p.barcode] = [s_(p.name, 80), s_(p.spec, 40)]; });
-  bigPut_('DAOL_PR', m, 3600); return m;
+  (j.items || []).forEach(function (p) { if (p.barcode) m[p.barcode] = [s_(p.name, 80), s_(p.spec, 40), Math.round(dnum_(p.salePrice))]; });
+  bigPut_('DAOL_PR2', m, 3600); return m;
+}
+function posPrice_() {   // 바코드 → 판매단가(소비자가). 0원·비활성 상품 제외
+  const pr = daolProducts_(), p = {};
+  Object.keys(pr).forEach(function (b) { if (pr[b][2] > 0) p[b] = pr[b][2]; });
+  return {ok: true, p: p};
 }
 function posInv_() {
   const hit = bigGet_('DAOL_INV'); if (hit) return hit;
@@ -553,6 +558,7 @@ function pos_(q) {
   const k = String(q.pos);
   try {
     if (k === 'inv') return posInv_();
+    if (k === 'price') return posPrice_();
     if (k === 'in') return posIn_(q.days);
     if (k === 'mv') return posMv_(q);
     if (k === 'top' || k === 'sales') {
