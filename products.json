@@ -2512,8 +2512,14 @@
    "id": "t04",
    "cat": "tmh",
    "name": "루나 스모크 셔링탑",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "라떼",
+    "블랙",
+    "피치"
+   ],
+   "sizes": [
+    "FREE"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2523,14 +2529,27 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t05",
    "cat": "tmh",
    "name": "[츠메르] 마르살라 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "그레이",
+    "베이지(샌드베이지)"
+   ],
+   "sizes": [
+    "70A-FREE(87-95)",
+    "75A-FREE(87-95)",
+    "80A-FREE(87-95)",
+    "85A-FREE(87-95)",
+    "70B-FREE(87-95)",
+    "75B-FREE(87-95)",
+    "80B-FREE(87-95)",
+    "85B-FREE(87-95)"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2540,14 +2559,31 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "1층"
   },
   {
    "id": "t06",
    "cat": "tmh",
    "name": "[필러브라] 몰랑드 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "블랙",
+    "화이트"
+   ],
+   "sizes": [
+    "70A-FREE(90-95)",
+    "75A-FREE(90-95)",
+    "80A-FREE(90-95)",
+    "85A-FREE(90-95)",
+    "70B-FREE(90-95)",
+    "75B-FREE(90-95)",
+    "80B-FREE(90-95)",
+    "85B-FREE(90-95)",
+    "70C-FREE(90-95)",
+    "75C-FREE(90-95)",
+    "80C-FREE(90-95)",
+    "85C-FREE(90-95)"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2557,14 +2593,26 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "1층"
   },
   {
    "id": "t07",
    "cat": "tmh",
    "name": "아일린 브라렛 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "블랙",
+    "화이트(아이보리)",
+    "핑크"
+   ],
+   "sizes": [
+    "75A-M(90)",
+    "80A-L(95)",
+    "75B-M(90)",
+    "80B-L(95)",
+    "75C-M(90)",
+    "80C-L(95)"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2574,14 +2622,23 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t08",
    "cat": "tmh",
    "name": "루나 레이스 브라렛 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "레드와인",
+    "머스터드"
+   ],
+   "sizes": [
+    "S(70)-S(85)",
+    "M(75)-M(90)",
+    "XL(85)-XL(100)",
+    "L(80)-L(95)"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2591,14 +2648,23 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t09",
    "cat": "tmh",
    "name": "[필러브라] 레이베리 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "블랙",
+    "핑크"
+   ],
+   "sizes": [
+    "70-FREE",
+    "75-FREE",
+    "80-FREE",
+    "85-FREE"
+   ],
    "images": [],
    "info": {
     "tier": 15000,
@@ -2608,31 +2674,20 @@
     },
     "types_text": null,
     "sales": ""
-   }
-  },
-  {
-   "id": "t11",
-   "cat": "tmh",
-   "name": "[빅사이즈] 리프 레이스 홑겹 세트",
-   "colors": [],
-   "sizes": [],
-   "images": [],
-   "info": {
-    "tier": 15000,
-    "price": {
-     "list": null,
-     "max": null
-    },
-    "types_text": null,
-    "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t12",
    "cat": "tmh",
    "name": "차르르 실크새틴 캐미솔 세트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "샴페인",
+    "블랙"
+   ],
+   "sizes": [
+    "L/XL(66-마른77)"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2642,14 +2697,26 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t13",
    "cat": "tmh",
    "name": "풀샷몰드 쫀득핏 딥라운드 반팔티 (캡고정)",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "네이비",
+    "멜란지그레이",
+    "버터",
+    "블랙",
+    "스카이",
+    "크림",
+    "페일카키",
+    "핑크"
+   ],
+   "sizes": [
+    "FREE"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2659,14 +2726,22 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t14",
    "cat": "tmh",
    "name": "풀샷몰드 모달 라운드 끈나시 (캡고정)",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "네이비",
+    "레드",
+    "스카이",
+    "인디핑크"
+   ],
+   "sizes": [
+    "FREE"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2676,31 +2751,26 @@
     },
     "types_text": null,
     "sales": ""
-   }
-  },
-  {
-   "id": "t15",
-   "cat": "tmh",
-   "name": "풀샷브라 베이직 홀가먼트",
-   "colors": [],
-   "sizes": [],
-   "images": [],
-   "info": {
-    "tier": 9900,
-    "price": {
-     "list": 37000,
-     "max": "73.2%"
-    },
-    "types_text": null,
-    "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t16",
    "cat": "tmh",
    "name": "풀샷몰드 소프트골지 라운드 끈나시 (캡고정)",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "멜란지그레이",
+    "베이지",
+    "블랙",
+    "스카이",
+    "애플민트",
+    "옐로우",
+    "크림",
+    "핑크"
+   ],
+   "sizes": [
+    "FREE"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2710,14 +2780,20 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t19",
    "cat": "tmh",
    "name": "소프트 리브드 배색 브라렛",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "민트",
+    "브라운"
+   ],
+   "sizes": [
+    "M"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2727,14 +2803,25 @@
     },
     "types_text": "둥근",
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t20",
    "cat": "tmh",
    "name": "풀샷브라 에어 홀가먼트",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "민트그린",
+    "샌드베이지",
+    "스카이",
+    "옐로우",
+    "코코아",
+    "화이트"
+   ],
+   "sizes": [
+    "XL-2XL(90-100)",
+    "FREE(65-85)"
+   ],
    "images": [],
    "info": {
     "tier": 9900,
@@ -2744,14 +2831,22 @@
     },
     "types_text": "둥근 · 비대칭",
     "sales": ""
-   }
+   },
+   "tfl": "1층"
   },
   {
    "id": "t24",
    "cat": "tmh",
    "name": "풀샷 베이직 홀가먼트 네모팬티",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "옐로우베이지",
+    "탠베이지",
+    "핑크베이지"
+   ],
+   "sizes": [
+    "S/M(85-92)",
+    "2XL/3XL(115-122)"
+   ],
    "images": [],
    "info": {
     "tier": 5000,
@@ -2761,14 +2856,25 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t26",
    "cat": "tmh",
    "name": "풀샷 에어 홀가먼트 삼각 팬티",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "민트그린",
+    "샌드베이지",
+    "스카이",
+    "옐로우",
+    "코코아",
+    "화이트"
+   ],
+   "sizes": [
+    "XL-2XL(100-110)",
+    "FREE(85-100)"
+   ],
    "images": [],
    "info": {
     "tier": 5000,
@@ -2778,14 +2884,24 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "1층"
   },
   {
    "id": "t27",
    "cat": "tmh",
    "name": "풀샷 심리스 삼각 팬티",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "제트블랙",
+    "화이트"
+   ],
+   "sizes": [
+    "S(85-90)",
+    "M(90-95)",
+    "L(95-100)",
+    "XL(100-105)",
+    "2XL(105-113)"
+   ],
    "images": [],
    "info": {
     "tier": 5000,
@@ -2795,14 +2911,22 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t30",
    "cat": "tmh",
    "name": "소프트 리브드 배색 삼각 팬티",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "민트",
+    "브라운"
+   ],
+   "sizes": [
+    "S",
+    "M",
+    "L"
+   ],
    "images": [],
    "info": {
     "tier": 5000,
@@ -2812,14 +2936,19 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "t33",
    "cat": "tmh",
    "name": "[심리스] 홀가먼트 네모팬티",
-   "colors": [],
-   "sizes": [],
+   "colors": [
+    "화이트"
+   ],
+   "sizes": [
+    "S/M(85-92)"
+   ],
    "images": [],
    "info": {
     "tier": 5000,
@@ -2829,7 +2958,8 @@
     },
     "types_text": null,
     "sales": ""
-   }
+   },
+   "tfl": "2층"
   },
   {
    "id": "p52",
@@ -3564,6 +3694,19 @@
     },
     "note": "행사가 적용 중"
    }
+  },
+  {
+   "id": "p77",
+   "cat": "goods",
+   "name": "스크런치 (구매 기프트)",
+   "colors": [
+    "레이스"
+   ],
+   "sizes": [
+    "FREE"
+   ],
+   "images": [],
+   "alias": "기프트 증정 사은품 머리끈"
   }
  ],
  "infoSource": "직원 상품 교육 자료 (가로수길 플래그십)",

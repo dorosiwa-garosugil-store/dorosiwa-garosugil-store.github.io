@@ -306,7 +306,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-5';
+const APP_VER = '2026.12.13-6';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1250,7 +1250,7 @@ const stockOf = pid => (D.stock || []).filter(s => s.pid === pid);
 const pName = pid => { const p = PR.data && PR.data.items.find(x => x.id === pid); return p ? p.name : pid; };
 function locSummary(pid) { const l = [...new Set(stockOf(pid).map(s => s.loc.replace(/\(\d+\)$/, '')))].sort(); return l.length > 3 ? `${l[0]} ~ ${l[l.length - 1]}` : l.join(', '); }
 const skBq = () => { const v = (SK.q || '').replace(/\s+/g, ''); return /^\d{4,}$/.test(v) ? v : ''; };
-const skBHit = (pid, c, z, bq) => { const it = qtFind(pid, c, z); return !!it && String(it.b).includes(bq); };
+const skBHit = (pid, c, z, bq) => { const it = qtFind(pid, c, z); return !!it && [it.b, ...(it.plus || [])].some(b => String(b).includes(bq)); };
 const pAlias = pid => { const p = PR.data && PR.data.items.find(x => x.id === pid); return p && p.alias ? ' ' + p.alias : ''; };
 function skHit(s, q) { if (!q) return true; const bq = skBq(); if (bq) return s.colors.some(c => skBHit(s.pid, c, s.size, bq)); return sMatch(SK.q)([pName(s.pid) + pAlias(s.pid), s.loc, s.size, s.colors.join(' '), locInfo(s.loc)].join(' ')) || (pName(s.pid) + s.loc + s.size + s.colors.join('') + locInfo(s.loc)).toLowerCase().replace(/\s+/g, '').includes(q); }
 /* 재고 수량: 기준 = stock-qty.json (다울포스 엑셀) / 직원 수정 = 서버 '재고 수량' 시트 (기준 시각 이후 수정만 반영) */
@@ -1277,7 +1277,8 @@ const qtItems = () => {   // 기준 엑셀 + (포스 연동 시) 엑셀에 없�
 const posOn = () => !!QT.pos;
 const posTime = () => QT.pos ? new Date(QT.pos.asof).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', hour12:false}) : '';
 const qtAsOf = () => QT.base ? new Date(QT.base.asof).getTime() : 0;
-function qtOf(it) { if (QT.pos && it.b in QT.pos.map) return {qty:QT.pos.map[it.b], pos:true}; return {qty:it.q}; }
+function qtOf1(it) { if (QT.pos && it.b in QT.pos.map) return {qty:QT.pos.map[it.b], pos:true}; return {qty:it.q}; }
+function qtOf(it) { const r = qtOf1(it); if (it.plus) for (const b of it.plus) { const x = (QT.base && QT.base.items || []).find(i => i.b === b) || {b, q:0}; r.qty += qtOf1(x).qty; } return r; }   // plus: 같은 제품의 다른 바코드(기프트용 등) 수량 합침
 async function dpQtyPend(p) { return; }   // 12/1 직원 수량 수정 기능 없앰 — 판매 재고는 포스 기준
 async function qtExport() {
   toast('최신 수량 불러오는 중…'); await qtLoad(true);
@@ -1335,11 +1336,13 @@ function skList() {
   }
   let h = '';
   for (const c of PR.data.categories.filter(c => !c.hidden)) {
-    const ps = PR.data.items.filter(p => p.cat === c.id).map(p => { let rows = stockOf(p.id).filter(s => (skHit(s, q) || (q && !skBq() && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort); if (!rows.length && q && !stockOf(p.id).length && (skBq() ? qtItems().some(i => i.pid === p.id && String(i.b).includes(skBq())) : sMatch(SK.q)(p.name + (p.alias ? ' ' + p.alias : '')))) rows = qtItems().filter(i => i.pid === p.id && (!skBq() || String(i.b).includes(skBq())) && (!low || qtOf(i).qty <= 3)).map(i => ({id:'', pid:p.id, loc:'위치 미등록', size:i.s, colors:[i.c]})); return {p, rows}; }).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
+    const ps = PR.data.items.filter(p => p.cat === c.id).map(p => { let rows = stockOf(p.id).filter(s => (skHit(s, q) || (q && !skBq() && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort); if (!rows.length && q && !stockOf(p.id).length && (skBq() ? qtItems().some(i => i.pid === p.id && [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) : sMatch(SK.q)(p.name + (p.alias ? ' ' + p.alias : '')))) rows = qtItems().filter(i => i.pid === p.id && (!skBq() || [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) && (!low || qtOf(i).qty <= 3)).map(i => ({id:'', pid:p.id, loc:p.tfl ? p.tfl + ' TMH' : '위치 미등록', size:i.s, colors:[i.c]}));
+      else if (!rows.length && p.tfl && !stockOf(p.id).length && (!q || (skBq() ? qtItems().some(i => i.pid === p.id && [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) : sMatch(SK.q)(p.name + (p.alias ? ' ' + p.alias : '') + ' ' + p.colors.join(' '))))) rows = qtItems().filter(i => i.pid === p.id && (!skBq() || [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) && (!low || qtOf(i).qty <= 3)).map(i => ({id:'', pid:p.id, loc:p.tfl + ' TMH', size:i.s, colors:[i.c]}));   // TAKE ME HOME: 랙 위치 없이 층만
+      return {p, rows}; }).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
     if (!ps.length) continue;
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">${esc(c.name)}</div>`;
     h += ps.map(({p, rows}) => { const open = !!q || low || SK.open === p.id;
-      return `<div class="card" style="padding:0;overflow:hidden"><button class="row" style="width:100%;text-align:left;padding:11px 14px;gap:10px" data-act="skOpen" data-v="${esc(p.id)}">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:contain;flex:0 0 42px;background:#f3f2ef">` : '<span style="width:42px;height:42px;flex:0 0 42px;border-radius:8px;background:var(--soft)"></span>'}<div class="grow"><div style="font-weight:700;font-size:14px;line-height:1.3">${esc(p.name)}</div><div class="mut" style="font-size:12px;margin-top:2px">📍 ${esc(locSummary(p.id) || '위치 미등록')}</div><div style="display:flex;gap:5px;align-items:center;margin-top:3px">${qtSumBadge(p.id)}</div></div><span class="mut">${open ? '⌃' : '⌄'}</span></button>
+      return `<div class="card" style="padding:0;overflow:hidden"><button class="row" style="width:100%;text-align:left;padding:11px 14px;gap:10px" data-act="skOpen" data-v="${esc(p.id)}">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:contain;flex:0 0 42px;background:#f3f2ef">` : '<span style="width:42px;height:42px;flex:0 0 42px;border-radius:8px;background:var(--soft)"></span>'}<div class="grow"><div style="font-weight:700;font-size:14px;line-height:1.3">${esc(p.name)}</div><div class="mut" style="font-size:12px;margin-top:2px">📍 ${esc(locSummary(p.id) || (p.tfl ? p.tfl + ' TAKE ME HOME' : '위치 미등록'))}</div><div style="display:flex;gap:5px;align-items:center;margin-top:3px">${qtSumBadge(p.id)}</div></div><span class="mut">${open ? '⌃' : '⌄'}</span></button>
         ${open ? `<div style="padding:0 14px 10px">${skGroups(rows).map(gr => skGrpHtml(gr, false, low)).join('')}${adm ? `<button class="btn sm" style="margin-top:8px" data-act="skAdd" data-v="${esc(p.id)}">+ 위치 추가</button>` : ''}</div>` : ''}</div>`; }).join('');
   }
   /* 안내서에 없는 상품 (다울포스 재고에만 있음) */
