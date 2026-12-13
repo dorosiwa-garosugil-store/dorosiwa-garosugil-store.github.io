@@ -308,7 +308,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-8';
+const APP_VER = '2026.12.13-9';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -870,7 +870,9 @@ function vCkHist() {
 /* ───────── 매장 기록 (유동인구 · 외국인 고객 · 기간 정리) ───────── */
 const LG = {date:null, day:null, loading:false, err:'', draft:null, tab:'traffic', rep:{from:'', to:'', data:null, loading:false, err:''}};
 const WEATHER = [['맑음', '☀️'], ['흐림', '☁️'], ['비', '🌧️'], ['눈', '❄️']];
-const NATS = ['일본', '중국', '대만', '홍콩', '동남아', '미국', '유럽', '기타'];
+const NATS = ['일본', '중국', '대만', '홍콩', '태국', '베트남', '필리핀', '인도네시아', '싱가포르', '말레이시아', '미국', '유럽', '기타', '동남아'];
+const NATS_SHOW = NATS.filter(n => n !== '동남아');   // 동남아 = 예전 기록용
+const natSplit = v => { const m = String(v || '').trim().match(new RegExp('^((?:(?:' + NATS.join('|') + ')(?=$|[·,/\\s])\\s*[·,/]?\\s*)+)')); const head = m ? m[1] : ''; return {sel:NATS.filter(n => new RegExp('(^|[·,/\\s])' + n + '(?=$|[·,/\\s])').test(head)), rest:String(v || '').trim().slice(head.length).trim()}; };
 const FF = [['time', '방문 시간', ''], ['nat', '국적', '예: 일본 남성 2명'], ['interest', '관심 제품', '예: 잠옷 위주로 둘러보심'], ['route', '동선', '예: 2층 방문 없이 1층에서 구매'], ['bought', '구매 제품', '예: 헤리티지 라인 그레이 M 1벌 / 없음'], ['etc', '기타 사항', '응대 중 특이사항 · 추가 요청'], ['extra', '추가 사항', '구매 전후 행동 · 체류 시간']];
 const lgLocalT = () => ls.get('log_t', {}), lgLocalF = () => ls.get('log_f', []);
 const dLabel = d => new Date(d + 'T12:00:00').toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'short'});
@@ -937,11 +939,11 @@ function foreignSheet(f) {
   const o = f || {time:LG.date === T.date ? nowT : ''};
   sheet(`<h2>${f ? '외국인 고객 기록 수정' : '외국인 고객 기록'}</h2><div class="mut">${dLabel(LG.date)} · 구매하지 않아도 확인된 내용을 적어 주세요. 빈 칸이 있어도 저장돼요.</div>
     <label class="f">방문 시간</label><input type="time" id="lf_time" value="${esc(o.time || '')}" style="width:100%;border:1px solid var(--edge);background:var(--card);border-radius:11px;padding:10px 12px;font-size:16px;color:inherit">
-    <label class="f">국적</label><div class="row" style="flex-wrap:wrap;gap:5px;margin-bottom:6px">${NATS.map(n => `<button class="pill" data-nat="${n}">${n}</button>`).join('')}</div><input type="text" id="lf_nat" value="${esc(o.nat || '')}" placeholder="${FF[1][2]}">
+    <label class="f">국적</label><div class="row" style="flex-wrap:wrap;gap:5px;margin-bottom:6px">${NATS_SHOW.map(n => `<button class="pill ${natSplit(o.nat).sel.includes(n) ? 'on' : ''}" data-nat="${n}">${n}</button>`).join('')}</div><input type="text" id="lf_nat" value="${esc(o.nat || '')}" placeholder="${FF[1][2]}">
     ${FF.slice(2).map(([k, l, ph]) => `<label class="f">${l}</label><textarea id="lf_${k}" style="min-height:58px" placeholder="${esc(ph)}">${esc(o[k] || '')}</textarea>`).join('')}
     <button class="btn pri" style="width:100%;margin-top:14px" id="lfSave">저장</button>
     ${f ? `<button class="btn dan" style="width:100%;margin-top:8px" id="lfDel">삭제</button>` : ''}`);
-  document.querySelectorAll('[data-nat]').forEach(b => b.onclick = () => { const i = $('lf_nat'), v = i.value.trim(), n = b.dataset.nat; i.value = v.startsWith(n) ? v : (n + ' ' + v.replace(new RegExp('^(' + NATS.join('|') + ')\\s*'), '')).trim(); i.focus(); });
+  document.querySelectorAll('[data-nat]').forEach(b => b.onclick = () => { const i = $('lf_nat'), n = b.dataset.nat, p = natSplit(i.value); const sel = p.sel.includes(n) ? p.sel.filter(x => x !== n) : NATS.filter(x => x === n || p.sel.includes(x)); i.value = (sel.join('·') + ' ' + p.rest).trim(); document.querySelectorAll('[data-nat]').forEach(x => x.classList.toggle('on', sel.includes(x.dataset.nat))); });
   const send = async (op, btn) => {
     const body = {kind:'foreign', op, id:f ? f.id : '', date:LG.date, by:f && f.by ? f.by : S.me};
     for (const [k] of FF) body[k] = $('lf_' + k).value.trim();
@@ -989,7 +991,7 @@ function repStats(data) {
   const both2 = t.filter(x => x.out !== '' && x.in2 !== '' && +x.out > 0), rate2 = both2.length ? pct(both2.reduce((a, x) => a + +x.in2, 0), both2.reduce((a, x) => a + +x.out, 0)) : '–';
   const byW = {}; t.forEach(x => { const w = x.weather || '미기록'; (byW[w] = byW[w] || []).push(x); });
   const byWD = {}; t.forEach(x => { const w = WD[new Date(x.date + 'T12:00:00Z').getUTCDay()]; (byWD[w] = byWD[w] || []).push(x); });
-  const f = data.foreign, nat = {}; f.forEach(x => { const k = natKey(x.nat); nat[k] = (nat[k] || 0) + 1; });
+  const f = data.foreign, nat = {}; f.forEach(x => { const ks = natSplit(x.nat).sel; (ks.length ? ks : [natKey(x.nat)]).forEach(k => { nat[k] = (nat[k] || 0) + 1; }); });
   return {t, sum, cnt, avg, rate, rate2, byW, byWD, f, nat:Object.entries(nat).sort((a, b) => b[1] - a[1]), nBought:f.filter(bought).length};
 }
 const avgOf = (l, k) => { const v = l.filter(x => x[k] !== '' && x[k] != null); return v.length ? Math.round(v.reduce((a, x) => a + +x[k], 0) / v.length * 10) / 10 : '–'; };
