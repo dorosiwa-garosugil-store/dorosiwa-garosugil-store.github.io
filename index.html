@@ -305,7 +305,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-3';
+const APP_VER = '2026.12.13-4';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2108,7 +2108,7 @@ function vDp() {
   }
   if (DP.tab === 'out') {
     const all = dpOutList(), kq = dpList().filter(x => x.fl === 'keep').reduce((a, x) => a + (+x.qty || 0), 0), cnt = k => all.filter(x => x.status === k).reduce((a, x) => a + (+x.qty || 0), 0) + (k === 'hold' ? kq : 0);
-    h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${[['all', `전체 (완료 제외)`], ...Object.entries(DP_ST).map(([k, [l]]) => [k, `${l} ${cnt(k)}`])].map(([k, l]) => `<button class="pill ${DP.out === k ? 'on' : ''}" data-act="dpOutF" data-v="${k}">${l}</button>`).join('')}</div>`;
+    h += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${[['all', `전체`], ...Object.entries(DP_ST).map(([k, [l]]) => [k, `${l} ${cnt(k)}`])].map(([k, l]) => `<button class="pill ${DP.out === k ? 'on' : ''}" data-act="dpOutF" data-v="${k}">${l}</button>`).join('')}</div>`;
     h += `<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn grow" data-act="dpOutCopy">📋 반품 대기 목록 복사</button><button class="btn grow" data-act="dpOutXls">⬇️ 엑셀</button></div>`;
     const l = all.filter(x => DP.out === 'all' ? x.status !== 'done' : x.status === DP.out).sort((a, b) => b.date.localeCompare(a.date));
     if (DP.out === 'hold') { h += keepHtml(); if (!l.length) return h; h += '<div class="mut" style="font-weight:700;font-size:12.5px;margin:12px 2px 6px">DP에서 빼서 보류한 상품</div>'; }
@@ -2121,7 +2121,7 @@ function vDp() {
   if (adm) h += `<button class="btn" style="width:100%;margin-bottom:8px" data-act="dpRep">📤 본사 보고 (기간 요약 · 엑셀)</button>`;
   if (!ckUrl()) return h + '<div class="card empty">서버 연결 후 사용할 수 있어요.</div>';
   if (!LS.loaded) return h + '<div class="card empty">불러오는 중…</div>';
-  const l = LS.list.filter(x => (DP.lt === 'all' || x.type === DP.lt) && (DP.lok === 'all' || (DP.lok === 'ok' ? x.okBy : !x.okBy))).sort((a, b) => (+!!a.okBy) - (+!!b.okBy) || b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+  const l = LS.list.filter(x => (DP.lt === 'all' || x.type === DP.lt) && (DP.lok === 'ok' ? x.okBy : !x.okBy)).sort((a, b) => (+!!a.okBy) - (+!!b.okBy) || b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
   if (!l.length) return h + '<div class="card empty">기록이 없어요.</div>';
   const tmf = iso => iso ? new Date(iso).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '';
   return h + l.map(x => `<div class="card" style="padding:11px 14px"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px"><span class="mut" style="font-size:12px;font-weight:650">${esc(dLabel(x.date))}</span><span class="chip" style="--h:${x.type === '도난' ? 0 : 30};--s:65%">${esc(x.type)}</span><span class="chip" style="--h:${x.src === 'DP' ? 275 : 200};--s:45%">${x.src === 'DP' ? 'DP 상품' : '판매 상품'}</span></div>
