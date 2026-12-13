@@ -308,7 +308,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-9';
+const APP_VER = '2026.12.13-10';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1171,7 +1171,7 @@ function vTodo() {
   vsLoad(); const list = [...allTodos()].sort((a, b) => (isDone(a) - isDone(b)) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.id).localeCompare(String(b.id)));
   if (!TD.loaded && !TD.loading) tdLoad();
   const tm = iso => new Date(iso).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
-  h += list.length ? list.map(n => { const open = S.openTodo === n.id, x = TD.data[n.id] || {}, cm = x.comments || [], done = x.done, un = tdUnread(n);
+  const card = n => { const open = S.openTodo === n.id, x = TD.data[n.id] || {}, cm = x.comments || [], done = x.done, un = tdUnread(n);
     if (open) tdSeen(n);
     return `<div class="card" style="padding:0;overflow:hidden"><div class="row" style="align-items:flex-start">
       <button style="padding:14px 4px 14px 14px" data-act="tdDone" data-v="${esc(n.id)}" aria-label="완료"><span class="ckbox ${done ? 'on' : ''}">${done ? '✓' : ''}</span></button>
@@ -1180,7 +1180,13 @@ function vTodo() {
       ${open ? `<div style="padding:0 14px 14px"><div class="bd" style="margin-top:0;white-space:pre-wrap;line-height:1.7;font-size:14px">${esc(n.body || '')}</div>${adm && !n.auto ? `<button class="btn sm" style="margin-top:10px" data-act="tdEdit" data-v="${esc(n.id)}">수정</button>` : ''}
         <div style="border-top:1px solid var(--edge);margin-top:14px;padding-top:10px"><div class="mut" style="font-weight:650;margin-bottom:6px">댓글 ${cm.length}</div>
         ${cm.map(c => `<div style="padding:7px 0;border-bottom:1px solid var(--edge)"><div class="row" style="font-size:12px"><b class="grow">${esc(c.by || '')} <span class="mut" style="font-weight:500">${tm(c.at)}</span></b>${(c.by === S.me || adm) ? `<button class="link" style="font-size:12px" data-act="tdDelC" data-v="${esc(n.id)}|${esc(c.id)}">삭제</button>` : ''}</div><div style="white-space:pre-wrap;font-size:13.5px;line-height:1.55;margin-top:2px">${esc(c.text)}</div></div>`).join('')}
-        ${ckUrl() ? `<div class="row" style="gap:6px;margin-top:10px;align-items:flex-end"><textarea id="tdc_${esc(n.id)}" data-keep="1" data-tdc="${esc(n.id)}" placeholder="${S.me ? '못 했거나 특이사항이 있으면 적어 주세요' : '먼저 오른쪽 위 내 이름을 선택해 주세요'}" style="min-height:42px;height:42px;flex:1;font-size:14px">${esc(TD.draft[n.id] || '')}</textarea><button class="btn pri" style="flex:0 0 auto" data-act="tdCmt" data-v="${esc(n.id)}">등록</button></div>` : '<div class="mut" style="font-size:12px">서버 연결 후 댓글을 쓸 수 있어요.</div>'}</div></div>` : ''}</div>`; }).join('') : '<div class="card empty">등록된 할 일이 없어요.</div>';
+        ${ckUrl() ? `<div class="row" style="gap:6px;margin-top:10px;align-items:flex-end"><textarea id="tdc_${esc(n.id)}" data-keep="1" data-tdc="${esc(n.id)}" placeholder="${S.me ? '못 했거나 특이사항이 있으면 적어 주세요' : '먼저 오른쪽 위 내 이름을 선택해 주세요'}" style="min-height:42px;height:42px;flex:1;font-size:14px">${esc(TD.draft[n.id] || '')}</textarea><button class="btn pri" style="flex:0 0 auto" data-act="tdCmt" data-v="${esc(n.id)}">등록</button></div>` : '<div class="mut" style="font-size:12px">서버 연결 후 댓글을 쓸 수 있어요.</div>'}</div></div>` : ''}</div>`; };
+  const old7 = new Date(Date.now() - 7 * 864e5).toISOString(), isOld = n => { const d = (TD.data[n.id] || {}).done; return !!d && (d.at || '') < old7; };   // 완료 체크한 지 7일 지난 할 일
+  const cur = list.filter(n => !isOld(n)), past = list.filter(isOld).sort((a, b) => String((TD.data[b.id].done || {}).at || '').localeCompare(String((TD.data[a.id].done || {}).at || '')));
+  h += cur.length ? cur.map(card).join('') : '<div class="card empty">지금 해야 할 일이 없어요.</div>';
+  if (past.length) { const po = !!S.pastTodo;
+    h += `<button class="card row" style="width:100%;text-align:left;padding:13px 14px;margin-top:14px" data-act="tdPast"><span class="mut" style="font-size:12px;width:14px">${po ? '▾' : '▸'}</span><b class="grow">지난 할 일 <span class="mut" style="font-weight:500">${past.length}개 · 완료 후 7일 지남</span></b></button>`;
+    if (po) h += past.map(card).join(''); }
   return h;
 }
 /* 해야 할 일 완료·댓글 (서버 TD_) · 읽음 표시 (각 폰 localStorage todoSeen: {id: 본 댓글 수}) */
@@ -2332,6 +2338,7 @@ document.addEventListener('click', async e => {
     case 'tdEdit': todoSheet((D.todos || []).find(n => n.id === v)); return;
     case 'tdOpen': S.openTodo = S.openTodo === v ? null : v; break;
     case 'tdDone': tdDone(v); return;
+    case 'tdPast': S.pastTodo = !S.pastTodo; break;
     case 'tdCmt': tdCmt(v); return;
     case 'tdDelC': tdDelC(v); return;
     case 'ckHistFrom': S.ckBack = v; CKH.data = null; S.tab = 'ckhist'; scrollTo(0, 0); break;
