@@ -2479,6 +2479,27 @@
    }
   },
   {
+   "id": "p75",
+   "cat": "skin",
+   "name": "퍼스널컬러 컷 누드브라",
+   "colors": [
+    "옐로우베이지",
+    "핑크베이지",
+    "뉴트럴베이지"
+   ],
+   "sizes": [
+    "1(AB컵)",
+    "2(CD컵)",
+    "3(EF컵)"
+   ],
+   "images": [
+    "products/p75-1.jpg",
+    "products/p75-2.jpg",
+    "products/p75-3.jpg"
+   ],
+   "alias": "누브라 누드브라 실리콘"
+  },
+  {
    "id": "t04",
    "cat": "tmh",
    "name": "루나 스모크 셔링탑",
