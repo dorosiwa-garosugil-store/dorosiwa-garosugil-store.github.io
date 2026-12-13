@@ -586,3 +586,8 @@ function testDaol() {
   const inn = posIn_(7); Logger.log('최근 7일 입고 전표 ' + inn.list.length + '건');
   const td = posDay_(kdate_()); Logger.log('오늘 영수증 ' + td.n + '건 · 판매 상품 ' + Object.keys(td.q).length + '종');
 }
+function testDaolPrice() {   // 12/13 가격 칸 이름 확인용 — 실행 로그를 캡처해서 Claude에게 (값은 앞 2개 상품만, 앱으로는 안 보냄)
+  const j = daol_('/v1/products'), it = (j.items || []).filter(function (p) { return p.barcode; }).slice(0, 2);
+  Logger.log('상품 칸 이름: ' + Object.keys(it[0] || {}).join(', '));
+  it.forEach(function (p) { Logger.log(JSON.stringify(p)); });
+}
