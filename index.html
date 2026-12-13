@@ -305,7 +305,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-2';
+const APP_VER = '2026.12.13-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1893,8 +1893,9 @@ function keepSheet(x, grp) {
    <label class="f">수량</label><div class="row" style="gap:8px"><button class="btn" id="kpM" style="width:56px;height:48px;font-size:20px">−</button><input type="number" inputmode="numeric" id="kpQ" min="0" value="${o.qty}" style="text-align:center;font-size:18px;font-weight:700"><button class="btn" id="kpP" style="width:56px;height:48px;font-size:20px">+</button></div>
    <label class="f">메모 (선택)</label><input type="text" id="kpT" maxlength="40" value="${esc(o.tag || '')}" placeholder="예: 12월 행사용">
    <div class="row" style="margin-top:16px;gap:8px"><button class="btn grow" id="kpC" style="height:52px;font-size:16px">취소</button><button class="btn pri grow" id="kpS" style="height:52px;font-size:16px;flex:2">${x ? '수정 저장' : '추가'}</button></div>
-   ${x ? '<button class="btn dan" id="kpX" style="width:100%;height:46px;margin-top:8px">삭제</button>' : ''}`);
+   ${x ? '<button class="btn" id="kpR" style="width:100%;height:46px;margin-top:8px">↩️ 반품 대기 · 반품 완료로 보내기</button><button class="btn dan" id="kpX" style="width:100%;height:46px;margin-top:8px">삭제</button>' : ''}`);
   pickBind(o);
+  if (x) $('kpR').onclick = () => dpOutSheet(x);
   const q = $('kpQ'); $('kpM').onclick = () => q.value = Math.max(0, (+q.value || 0) - 1); $('kpP').onclick = () => q.value = (+q.value || 0) + 1;
   $('kpC').onclick = closeSheet;
   $('kpS').onclick = async () => {
@@ -1905,16 +1906,17 @@ function keepSheet(x, grp) {
   if (x) $('kpX').onclick = async () => { if (await ask(`${x.name} ${dpSpec(x)} 을(를) 목록에서 삭제할까요?`, '삭제', true)) { try { await dpPost({act:'del', id:x.id}, '삭제했어요', () => { D.dp = dpList().filter(y => y.id !== x.id); }); } catch (e) { dpErr(e); } } };
 }
 function dpOutSheet(x) {
-  sheet(`<h2>DP 제외</h2><div class="mut" style="margin-bottom:6px">${esc(x.name)} · ${esc(dpSpec(x) || '컬러·사이즈 미입력')} · ${esc(zoneName(x.fl, x.zone))}</div>
-   <label class="f">제외 수량 (지금 ${x.qty}개)</label><input type="number" inputmode="numeric" id="doQ" min="1" max="${x.qty}" value="${x.qty}" style="width:110px">
-   <label class="f">상태</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(DP_ST).map(([k, [l]]) => `<label class="pill" style="display:inline-flex;gap:5px;align-items:center"><input type="radio" name="doS" value="${k}" ${k === 'wait' ? 'checked' : ''}>${l}</label>`).join('')}</div>
-   <div class="row" style="margin-top:14px"><button class="btn grow" id="doC">취소</button><button class="btn pri grow" id="doS">제외하기</button></div>`);
+  const kp = x.fl === 'keep', fromNm = kp ? '창고 보관 · ' + x.zone : zoneName(x.fl, x.zone);
+  sheet(`<h2>${kp ? '반품으로 보내기' : 'DP 제외'}</h2><div class="mut" style="margin-bottom:6px">${esc(x.name)} · ${esc(dpSpec(x) || '컬러·사이즈 미입력')} · ${esc(fromNm)}</div>
+   <label class="f">${kp ? '보낼' : '제외'} 수량 (지금 ${x.qty}개)</label><input type="number" inputmode="numeric" id="doQ" min="1" max="${x.qty}" value="${x.qty}" style="width:110px">
+   <label class="f">상태</label><div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(DP_ST).filter(([k]) => !kp || k !== 'hold').map(([k, [l]]) => `<label class="pill" style="display:inline-flex;gap:5px;align-items:center"><input type="radio" name="doS" value="${k}" ${k === 'wait' ? 'checked' : ''}>${l}</label>`).join('')}</div>
+   <div class="row" style="margin-top:14px"><button class="btn grow" id="doC">취소</button><button class="btn pri grow" id="doS">${kp ? '보내기' : '제외하기'}</button></div>`);
   $('doC').onclick = closeSheet;
   $('doS').onclick = async () => {
     const q = Math.min(x.qty, Math.max(1, Math.round(+$('doQ').value || 1))), st = document.querySelector('input[name=doS]:checked').value;
     $('doS').disabled = true;
-    const oid = 'o' + Date.now().toString(36), from = zoneName(x.fl, x.zone);
-    try { await dpPost({act:'out', id:x.id, oid, qty:q, status:st, date:T.date, from}, `DP 제외 → ${DP_ST[st][0]}`, () => { D.dpOut = D.dpOut || []; D.dpOut.push({id:oid, date:T.date, pid:x.pid || '', name:x.name, color:x.color || '', size:x.size || '', qty:q, status:st, from, doneDate:''}); const r = dpList().find(y => y.id === x.id); if (r) { if (q >= r.qty) D.dp = dpList().filter(y => y.id !== x.id); else r.qty -= q; } }); } catch (e) { $('doS').disabled = false; dpErr(e); }
+    const oid = 'o' + Date.now().toString(36), from = fromNm;
+    try { await dpPost({act:'out', id:x.id, oid, qty:q, status:st, date:T.date, from}, `${kp ? '창고 보관' : 'DP 제외'} → ${DP_ST[st][0]}`, () => { D.dpOut = D.dpOut || []; D.dpOut.push({id:oid, date:T.date, pid:x.pid || '', name:x.name, color:x.color || '', size:x.size || '', qty:q, status:st, from, doneDate:st === 'done' ? T.date : ''}); const r = dpList().find(y => y.id === x.id); if (r) { if (q >= r.qty) D.dp = dpList().filter(y => y.id !== x.id); else r.qty -= q; } }); } catch (e) { $('doS').disabled = false; dpErr(e); }
   };
 }
 function dpStSheet(o) {

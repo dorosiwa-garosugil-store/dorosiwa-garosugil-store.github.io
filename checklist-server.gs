@@ -354,7 +354,7 @@ function saveDp_(b) {
   } else if (b.act === 'out') {
     const f = dpFind_(sa, b.id); if (!f) throw Error('없는 DP예요 · 새로고침해 주세요');
     const o = dpObj_(DP_KEYS, f.r), q = Math.min(o.qty, Math.max(1, Math.round(Number(b.qty) || 1)));
-    const rec = {id: s_(b.oid, 30) || 'o' + Date.now().toString(36), date: date_(b.date), pid: o.pid, name: o.name, color: o.color, size: o.size, qty: q, status: s_(b.status || 'wait', 10), from: s_(b.from, 40), doneDate: ''};
+    const rec = {id: s_(b.oid, 30) || 'o' + Date.now().toString(36), date: date_(b.date), pid: o.pid, name: o.name, color: o.color, size: o.size, qty: q, status: s_(b.status || 'wait', 10), from: s_(b.from, 40), doneDate: b.status === 'done' ? date_(b.date) : ''};
     so.appendRow(dpRow_(DO_KEYS, rec, by));
     if (q >= o.qty) sa.deleteRow(f.i); else sa.getRange(f.i, 8, 1, 4).setValues([[o.qty - q, o.tag, s_(by, 20), new Date().toISOString()]]);
     dpLog_(by, 'DP 제외', dpDesc_(rec) + ' · ' + rec.status);
