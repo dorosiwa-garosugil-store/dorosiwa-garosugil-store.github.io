@@ -656,9 +656,7 @@
        "y": 366,
        "w": 38,
        "h": 70,
-       "photo": [
-        "vmd/1f-r1.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "short": "행거"
       },
@@ -673,9 +671,7 @@
        "y": 214,
        "w": 38,
        "h": 74,
-       "photo": [
-        "vmd/1f-r2.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "cats": [
         "pajama"
@@ -693,9 +689,7 @@
        "y": 136,
        "w": 38,
        "h": 70,
-       "photo": [
-        "vmd/1f-r3.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "cats": [
         "pajama"
@@ -711,9 +705,7 @@
        "y": 58,
        "w": 38,
        "h": 70,
-       "photo": [
-        "vmd/1f-r4.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "cats": [
         "thermo"
@@ -730,9 +722,7 @@
        "y": 22,
        "w": 150,
        "h": 28,
-       "photo": [
-        "vmd/1f-vp.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "short": "윈도우 VP",
        "dir": "왼쪽부터 · 길가에서 볼 때"
@@ -747,9 +737,7 @@
        "y": 52,
        "w": 56,
        "h": 96,
-       "photo": [
-        "vmd/1f-w1.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "desc": "- 아래 행거: 위와 같은 제품",
        "short": "월 ①",
@@ -765,9 +753,7 @@
        "y": 154,
        "w": 56,
        "h": 60,
-       "photo": [
-        "vmd/1f-w2.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "short": "월 ②",
        "dir": "오른쪽부터"
@@ -782,9 +768,7 @@
        "y": 220,
        "w": 56,
        "h": 62,
-       "photo": [
-        "vmd/1f-w3.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "desc": "- 아래 행거: 위와 같은 제품",
        "short": "월 ③",
@@ -801,9 +785,7 @@
        "y": 288,
        "w": 56,
        "h": 48,
-       "photo": [
-        "vmd/1f-w4.jpg"
-       ],
+       "photo": [],
        "dir": "오른쪽부터",
        "pids": [],
        "desc": "- 아래 행거: 위와 같은 제품"
@@ -818,9 +800,7 @@
        "y": 342,
        "w": 54,
        "h": 36,
-       "photo": [
-        "vmd/1f-mq.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "cats": [
         "pajama"
@@ -838,9 +818,7 @@
        "y": 300,
        "w": 100,
        "h": 28,
-       "photo": [
-        "vmd/1f-s11.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "desc": "- 가디건 + 나시 + 팬츠 3종 세트",
        "short": "스탠드 행거",
@@ -856,9 +834,7 @@
        "y": 124,
        "w": 100,
        "h": 170,
-       "photo": [
-        "vmd/1f-t12.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "cats": [
         "tmh"
@@ -876,9 +852,7 @@
        "y": 88,
        "w": 100,
        "h": 26,
-       "photo": [
-        "vmd/1f-s13.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "desc": "- 가디건 + 나시 + 팬츠 3종 세트",
        "short": "스탠드 행거",
@@ -893,10 +867,7 @@
        "y": 384,
        "w": 78,
        "h": 74,
-       "photo": [
-        "vmd/1f-10.jpg",
-        "vmd/1f-02.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "short": "피팅룸"
       },
@@ -910,41 +881,13 @@
        "y": 416,
        "w": 104,
        "h": 32,
-       "photo": [
-        "vmd/1f-02.jpg",
-        "vmd/1f-09.jpg"
-       ],
+       "photo": [],
        "pids": [],
        "short": "캐셔"
       }
      ],
-     "all": [
-      "vmd/1f-vp.jpg",
-      "vmd/1f-w1.jpg",
-      "vmd/1f-w2.jpg",
-      "vmd/1f-w3.jpg",
-      "vmd/1f-w4.jpg",
-      "vmd/1f-mq.jpg",
-      "vmd/1f-s11.jpg",
-      "vmd/1f-s13.jpg",
-      "vmd/1f-t12.jpg",
-      "vmd/1f-r1.jpg",
-      "vmd/1f-r2.jpg",
-      "vmd/1f-r3.jpg",
-      "vmd/1f-r4.jpg",
-      "vmd/1f-11.jpg",
-      "vmd/1f-01.jpg",
-      "vmd/1f-02.jpg",
-      "vmd/1f-03.jpg",
-      "vmd/1f-04.jpg",
-      "vmd/1f-05.jpg",
-      "vmd/1f-06.jpg",
-      "vmd/1f-07.jpg",
-      "vmd/1f-08.jpg",
-      "vmd/1f-09.jpg",
-      "vmd/1f-10.jpg"
-     ],
-     "hint": "캐셔에서 바라본 방향 · 위쪽이 길가 쇼윈도 · 번호를 누르면 사진과 제품이 나와요"
+     "all": [],
+     "hint": "캐셔에서 바라본 방향 · 위쪽이 길가 쇼윈도 · 번호를 누르면 걸린 제품이 나와요"
     },
     {
      "id": "2f",
@@ -960,9 +903,7 @@
        "y": 352,
        "w": 52,
        "h": 50,
-       "photo": [
-        "vmd/2f-half.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-niche",
@@ -974,9 +915,7 @@
        "y": 298,
        "w": 52,
        "h": 48,
-       "photo": [
-        "vmd/2f-niche.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w1a",
@@ -989,9 +928,7 @@
        "y": 236,
        "w": 52,
        "h": 58,
-       "photo": [
-        "vmd/2f-w1a.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w1b",
@@ -1004,9 +941,7 @@
        "y": 177,
        "w": 52,
        "h": 57,
-       "photo": [
-        "vmd/2f-w1b.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w1c",
@@ -1019,9 +954,7 @@
        "y": 118,
        "w": 52,
        "h": 57,
-       "photo": [
-        "vmd/2f-w1c.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-fr",
@@ -1033,9 +966,7 @@
        "y": 14,
        "w": 24,
        "h": 56,
-       "photo": [
-        "vmd/2f-fr.jpg"
-       ],
+       "photo": [],
        "sub": "헤리티지 체크 파자마 · 그레이 2 / 브라운 2",
        "pids": [
         "p25"
@@ -1073,9 +1004,7 @@
        "y": 116,
        "w": 24,
        "h": 24,
-       "photo": [
-        "vmd/2f-mq.jpg"
-       ],
+       "photo": [],
        "round": true
       },
       {
@@ -1088,10 +1017,7 @@
        "y": 22,
        "w": 68,
        "h": 54,
-       "photo": [
-        "vmd/2f-tbl1.jpg",
-        "vmd/2f-tbl2.jpg"
-       ],
+       "photo": [],
        "sub": "균일가 5,000 · 9,900 · 아래 서랍 재고"
       },
       {
@@ -1105,9 +1031,7 @@
        "y": 14,
        "w": 32,
        "h": 45,
-       "photo": [
-        "vmd/2f-w2a.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w2b",
@@ -1120,9 +1044,7 @@
        "y": 61,
        "w": 32,
        "h": 45,
-       "photo": [
-        "vmd/2f-w2b.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-pr1",
@@ -1135,10 +1057,7 @@
        "y": 88,
        "w": 46,
        "h": 18,
-       "photo": [
-        "vmd/2f-pr1.jpg",
-        "vmd/2f-pr.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-pr2",
@@ -1151,10 +1070,7 @@
        "y": 88,
        "w": 46,
        "h": 18,
-       "photo": [
-        "vmd/2f-pr2.jpg",
-        "vmd/2f-pr.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w3a",
@@ -1167,9 +1083,7 @@
        "y": 120,
        "w": 54,
        "h": 37,
-       "photo": [
-        "vmd/2f-w3a.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w3b",
@@ -1182,9 +1096,7 @@
        "y": 159,
        "w": 54,
        "h": 37,
-       "photo": [
-        "vmd/2f-w3b.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w3c",
@@ -1197,9 +1109,7 @@
        "y": 198,
        "w": 54,
        "h": 37,
-       "photo": [
-        "vmd/2f-w3c.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w3d",
@@ -1212,9 +1122,7 @@
        "y": 237,
        "w": 54,
        "h": 37,
-       "photo": [
-        "vmd/2f-w3d.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-w3dr",
@@ -1227,7 +1135,8 @@
        "y": 120,
        "w": 22,
        "h": 154,
-       "desc": "- 월 ③-1 ~ ③-4 아래 서랍 전체\n! 시착용 제품 서랍"
+       "desc": "- 월 ③-1 ~ ③-4 아래 서랍 전체\n! 시착용 제품 서랍",
+       "photo": []
       },
       {
        "id": "f2-trial",
@@ -1239,9 +1148,7 @@
        "y": 314,
        "w": 38,
        "h": 74,
-       "photo": [
-        "vmd/2f-trial.jpg"
-       ],
+       "photo": [],
        "sub": "균일가 9,900 & 15,000 · 테이블 + 스탠드 행거"
       },
       {
@@ -1273,9 +1180,7 @@
        "y": 12,
        "w": 94,
        "h": 100,
-       "photo": [
-        "vmd/2f-fit.jpg"
-       ]
+       "photo": []
       },
       {
        "id": "f2-cash",
@@ -1287,25 +1192,10 @@
        "y": 414,
        "w": 96,
        "h": 42,
-       "photo": [
-        "vmd/2f-cash.jpg"
-       ]
+       "photo": []
       }
      ],
-     "all": [
-      "vmd/2f-all1.jpg",
-      "vmd/2f-all2.jpg",
-      "vmd/2f-w1.jpg",
-      "vmd/2f-mq.jpg",
-      "vmd/2f-win.jpg",
-      "vmd/2f-tbl.jpg",
-      "vmd/2f-pj.jpg",
-      "vmd/2f-cor.jpg",
-      "vmd/2f-dr.jpg",
-      "vmd/2f-tmh.jpg",
-      "vmd/2f-cash.jpg",
-      "vmd/2f-fit.jpg"
-     ],
+     "all": [],
      "hint": "위쪽이 창가(길가) · 오른쪽이 입구 · 번호를 누르면 사진이 나와요"
     }
    ]
