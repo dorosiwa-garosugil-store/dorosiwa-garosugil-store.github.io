@@ -52,6 +52,8 @@ label.f{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-wei
 .chip{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap;background:hsl(var(--h,0) var(--s,0%) var(--cl));color:hsl(var(--h,0) calc(var(--s,0%)*.8) var(--cd))}
 .chip.g{background:var(--soft);color:var(--mut)}
 .strip{display:flex;gap:6px;overflow-x:auto;padding:4px 14px 8px;margin:0 -14px;scrollbar-width:none}
+.totop{position:fixed;right:16px;bottom:84px;width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:var(--card,#fff);box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:20px;font-weight:700;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.totop.show{opacity:1;pointer-events:auto}
 @media (min-width:700px){.hwrap{flex-wrap:wrap;overflow-x:visible!important}}
 .strip::-webkit-scrollbar{display:none}
 .strip button{flex:0 0 auto;min-width:46px;padding:7px 4px;border-radius:12px;background:var(--card);border:1px solid var(--edge);text-align:center}
@@ -306,7 +308,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-6';
+const APP_VER = '2026.12.13-7';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -732,7 +734,7 @@ async function edSave(pub) {
   D.daily[date] = body; if (pub) S.edit = null; render();
   write(() => S.db.doc('daily/' + date).set(body), pub ? '조닝 공개로 바뀜' : '조닝 비공개로 보관');
 }
-document.addEventListener('input', e => { if (e.target.id === 'manQ') { S.manQ = e.target.value; const el = $('manList'); if (el) el.innerHTML = manListHtml(); return; } if (e.target.id === 'skQ') { SK.q = e.target.value; const l = $('sklist'); if (l) l.innerHTML = skList(); return; } if (e.target.dataset && e.target.dataset.tdc) { TD.draft[e.target.dataset.tdc] = e.target.value; return; } if (e.target.id === 'prQ') { PR.q = e.target.value; const l = $('plist'); if (l) l.innerHTML = prList(); return; } const k = e.target.dataset && e.target.dataset.lg; if (k == null) return; if (!LG.draft || LG.draft.date !== LG.date) LG.draft = {date:LG.date}; LG.draft[k] = e.target.value; });
+document.addEventListener('input', e => { if (e.target.id === 'manQ') { S.manQ = e.target.value; const el = $('manList'); if (el) el.innerHTML = manListHtml(); return; } if (e.target.id === 'skQ') { SK.q = e.target.value; const l = $('sklist'); if (l) l.innerHTML = skList(); const pp = $('skpills'); if (pp) pp.outerHTML = skPills(); return; } if (e.target.dataset && e.target.dataset.tdc) { TD.draft[e.target.dataset.tdc] = e.target.value; return; } if (e.target.id === 'prQ') { PR.q = e.target.value; const l = $('plist'); if (l) l.innerHTML = prList(); return; } const k = e.target.dataset && e.target.dataset.lg; if (k == null) return; if (!LG.draft || LG.draft.date !== LG.date) LG.draft = {date:LG.date}; LG.draft[k] = e.target.value; });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.ed != null && S.edit) { S.edit.assign[t.dataset.ed][+t.dataset.hi] = t.value; t.setAttribute('style', posStyle(t.value)); const w = $('warns'); if (w) w.innerHTML = warnHtml(dayInfo(S.dDate)); }
@@ -1243,7 +1245,7 @@ function idleSheet() {
   };
 }
 /* ───────── 판매 재고 (data.json stock: [{id,pid,loc,size,colors[],qty?}] · 관리자 수정) ───────── */
-const SK = {q:'', mode:'prod', open:null, low:false};
+const SK = {q:'', mode:'prod', open:null, low:false, cat:'all', rack:''};
 const locInfo = c => { const m = String(c || '').match(/^SG(\d)-(\d+)-(\d+)(?:\((\d+)\))?$/); return m ? `${m[1]}층 · ${+m[2]}번 랙 · ${+m[3]}단${m[4] ? ` · 왼쪽 ${+m[4]}번째 박스` : ''}` : ''; };
 const locSort = (a, b) => String(a.loc).localeCompare(String(b.loc)) || String(a.size).localeCompare(String(b.size));
 const stockOf = pid => (D.stock || []).filter(s => s.pid === pid);
@@ -1323,6 +1325,16 @@ function skGrpHtml(gr, showName, low) {
       <div style="flex:0 0 96px${adm ? ';cursor:pointer' : ''}" ${adm && gr.l[0].id ? `data-act="skGrp" data-v="${esc(gr.l.map(s => s.id).join(','))}"` : ''}><b style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--soft);border-radius:6px;padding:2px 6px">${esc(gr.loc)}</b><div class="mut" style="font-size:10.5px;margin-top:3px">${esc(locInfo(gr.loc))}</div></div>
       <div class="grow">${showName ? `<div style="font-weight:650">${esc(pName(gr.pid))}</div>` : ''}${lines}</div></div>`;
 }
+addEventListener('scroll', () => { const b = document.getElementById('toTop'); if (b) b.classList.toggle('show', scrollY > 600); }, {passive:true});
+function skRacks() { return [...new Set((D.stock || []).map(s => s.loc.slice(0, 6)).filter(k => /^SG\d-\d+$/.test(k)))].sort((a, b) => a.localeCompare(b, 'en', {numeric:true})); }
+function skPills() {
+  const pill = (act, v, l, on) => `<button class="pill ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}" style="padding:6px 11px;font-size:12.5px">${l}</button>`;
+  let b;
+  if (SK.mode === 'loc') { const rs = skRacks(); if (!SK.rack || (SK.rack !== 'all' && !rs.includes(SK.rack))) SK.rack = rs[0] || 'all';
+    b = rs.map(k => { const m = k.match(/SG(\d)-(\d+)/); return pill('skRack', k, `${m[1]}층 ${+m[2]}번`, SK.rack === k); }).join('') + pill('skRack', 'all', '전체', SK.rack === 'all'); }
+  else b = pill('skCat', 'all', '전체', SK.cat === 'all') + PR.data.categories.filter(c => !c.hidden).map(c => pill('skCat', c.id, esc(c.name), SK.cat === c.id)).join('');
+  return `<div id="skpills"><div style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px${SK.q.trim() ? ';opacity:.4' : ''}">${b}</div>${SK.q.trim() ? '<div class="mut" style="font-size:11.5px;margin:0 2px 4px">검색 중에는 전체에서 찾아요</div>' : ''}</div>`;
+}
 function skList() {
   const q = SK.q.trim().toLowerCase().replace(/\s+/g, ''), adm = admin(), all = D.stock || [], low = SK.low;
   const lowRow = s => s.colors.some(c => { const it = qtFind(s.pid, c, s.size); return it && qtOf(it).qty <= 3; });
@@ -1330,12 +1342,13 @@ function skList() {
       <div style="flex:0 0 96px${adm ? ';cursor:pointer' : ''}" ${adm ? `data-act="skEdit" data-v="${esc(s.id)}"` : ''}><b style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--soft);border-radius:6px;padding:2px 6px">${esc(s.loc)}</b><div class="mut" style="font-size:10.5px;margin-top:3px">${esc(locInfo(s.loc))}</div></div>
       <div class="grow"><b style="display:block;margin-bottom:4px">${esc(s.size)}</b><div style="display:flex;flex-wrap:wrap;gap:4px">${s.colors.filter(c => !low || (qtFind(s.pid, c, s.size) && qtOf(qtFind(s.pid, c, s.size)).qty <= 3)).map(c => qtChip(qtFind(s.pid, c, s.size), c)).join('')}</div></div></div>`;
   if (SK.mode === 'loc') {
-    const list = all.filter(s => skHit(s, q) && (!low || lowRow(s))).sort(locSort); if (!list.length) return '<div class="card empty">찾는 위치가 없어요.</div>';
+    const rk = !q && SK.rack && SK.rack !== 'all' ? SK.rack : '';
+    const list = all.filter(s => skHit(s, q) && (!rk || s.loc.startsWith(rk)) && (!low || lowRow(s))).sort(locSort); if (!list.length) return '<div class="card empty">찾는 위치가 없어요.</div>';
     const g = {}; list.forEach(s => { const k = s.loc.slice(0, 6); (g[k] = g[k] || []).push(s); });
     return Object.entries(g).map(([k, l]) => { const m = k.match(/SG(\d)-(\d+)/); return `<div class="card" style="padding:10px 14px"><div style="font-weight:750;margin-bottom:4px">${m ? `${m[1]}층 · ${+m[2]}번 랙` : esc(k)} <span class="mut" style="font-weight:500">${new Set(l.map(s => s.loc)).size}칸</span></div>${skGroups(l).map(gr => skGrpHtml(gr, true, low)).join('')}</div>`; }).join('');
   }
   let h = '';
-  for (const c of PR.data.categories.filter(c => !c.hidden)) {
+  for (const c of PR.data.categories.filter(c => !c.hidden && (q || SK.cat === 'all' || SK.cat === c.id))) {
     const ps = PR.data.items.filter(p => p.cat === c.id).map(p => { let rows = stockOf(p.id).filter(s => (skHit(s, q) || (q && !skBq() && p.name.toLowerCase().replace(/\s+/g, '').includes(q))) && (!low || lowRow(s))).sort(locSort); if (!rows.length && q && !stockOf(p.id).length && (skBq() ? qtItems().some(i => i.pid === p.id && [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) : sMatch(SK.q)(p.name + (p.alias ? ' ' + p.alias : '')))) rows = qtItems().filter(i => i.pid === p.id && (!skBq() || [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) && (!low || qtOf(i).qty <= 3)).map(i => ({id:'', pid:p.id, loc:p.tfl ? p.tfl + ' TMH' : '위치 미등록', size:i.s, colors:[i.c]}));
       else if (!rows.length && p.tfl && !stockOf(p.id).length && (!q || (skBq() ? qtItems().some(i => i.pid === p.id && [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) : sMatch(SK.q)(p.name + (p.alias ? ' ' + p.alias : '') + ' ' + p.colors.join(' '))))) rows = qtItems().filter(i => i.pid === p.id && (!skBq() || [i.b, ...(i.plus || [])].some(b => String(b).includes(skBq()))) && (!low || qtOf(i).qty <= 3)).map(i => ({id:'', pid:p.id, loc:p.tfl + ' TMH', size:i.s, colors:[i.c]}));   // TAKE ME HOME: 랙 위치 없이 층만
       return {p, rows}; }).filter(x => x.rows.length || (adm && !q && !low && !stockOf(x.p.id).length));
@@ -1346,7 +1359,7 @@ function skList() {
         ${open ? `<div style="padding:0 14px 10px">${skGroups(rows).map(gr => skGrpHtml(gr, false, low)).join('')}${adm ? `<button class="btn sm" style="margin-top:8px" data-act="skAdd" data-v="${esc(p.id)}">+ 위치 추가</button>` : ''}</div>` : ''}</div>`; }).join('');
   }
   /* 안내서에 없는 상품 (다울포스 재고에만 있음) */
-  const ex = {}; qtItems().filter(i => !i.pid && !i.hide).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
+  const ex = {}; if (q || SK.cat === 'all') qtItems().filter(i => !i.pid && !i.hide).forEach(i => (ex[i.name] = ex[i.name] || []).push(i));
   const exl = Object.entries(ex).filter(([n, l]) => (!q || (n + l.map(i => i.c + i.s + i.b).join('')).toLowerCase().replace(/\s+/g, '').includes(q) || (!skBq() && sMatch(SK.q)(n + ' ' + l.map(i => i.c).join(' ')))) && (!low || l.some(i => qtOf(i).qty <= 3)));
   if (exl.length) {
     h += `<div style="font-weight:750;font-size:15px;margin:14px 2px 8px">안내서 외 상품 <span class="mut" style="font-weight:500;font-size:12px">위치 미등록</span></div>`;
@@ -1457,7 +1470,9 @@ function vStock() {
   h += `<div class="mut" style="font-size:11.5px;margin:0 2px 4px">SG1-03-05 = 1층 · 3번 랙 · 5단 / (03) = 왼쪽에서 3번째 박스 · 컬러를 누르면 수량 확인${adm ? ' · 위치 코드를 누르면 위치 수정' : ''}</div>`;
   if (adm) h += `<div class="row" style="gap:6px;margin:4px 0"><button class="btn grow" data-act="skMove">📦 칸 통째로 이동</button></div><button class="btn" style="width:100%;margin:4px 0" data-act="qtXls">⬇️ 현재 재고 엑셀로 받기</button>`;
   if (QT.err) h += `<div class="warn">${esc(QT.err)}</div>`;
+  h += skPills();
   h += `<div id="sklist">${skList()}</div>`;
+  h += `<button class="totop" id="toTop" onclick="scrollTo({top:0,behavior:'smooth'})" aria-label="맨 위로">↑</button>`;
   h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">위치: 상품 안내서 (2026-11-13) · 수량: ${QT.pos ? `다울포스 실시간 (${posTime()})` : (QT.base ? esc(QT.base.src) + ' + 이후 직원 수정' : '불러오는 중')}</div>`;
   return h;
 }
@@ -2321,6 +2336,8 @@ document.addEventListener('click', async e => {
     case 'idleEdit': idleSheet(); return;
     case 'idleToggle': S.idleOpen = !S.idleOpen; break;
     case 'skMode': SK.mode = v; break;
+    case 'skCat': SK.cat = v; SK.open = null; break;
+    case 'skRack': SK.rack = v; break;
     case 'skLow': SK.low = !SK.low; break;
     case 'qtEdit': qtEditSheet(v); return;
     case 'qtXls': qtExport(); return;
