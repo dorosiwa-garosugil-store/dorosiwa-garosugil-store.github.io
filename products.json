@@ -3490,6 +3490,36 @@
    ]
   },
   {
+   "id": "p76",
+   "cat": "panty",
+   "name": "Minimal Garments Banding Boxer Brief",
+   "colors": [
+    "그레이",
+    "블랙",
+    "화이트"
+   ],
+   "sizes": [
+    "S(90)",
+    "M(95)",
+    "L(100)"
+   ],
+   "images": [
+    "products/p76-1.jpg",
+    "products/p76-2.jpg",
+    "products/p76-3.jpg"
+   ],
+   "alias": "미니멀 가먼츠 밴딩 박서 복서 브리프",
+   "info": {
+    "price": {
+     "list": 25000,
+     "store": 9900,
+     "p10": 8910,
+     "p20": 8415,
+     "max": "66.3%"
+    }
+   }
+  },
+  {
    "id": "p73",
    "cat": "goods",
    "name": "베니벨 메이크업 헤어클립 4P (BENIBEL MAKEUP HAIR CLIP)",
