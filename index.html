@@ -52,6 +52,7 @@ label.f{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-wei
 .chip{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap;background:hsl(var(--h,0) var(--s,0%) var(--cl));color:hsl(var(--h,0) calc(var(--s,0%)*.8) var(--cd))}
 .chip.g{background:var(--soft);color:var(--mut)}
 .strip{display:flex;gap:6px;overflow-x:auto;padding:4px 14px 8px;margin:0 -14px;scrollbar-width:none}
+@media (min-width:700px){.hwrap{flex-wrap:wrap;overflow-x:visible!important}}
 .strip::-webkit-scrollbar{display:none}
 .strip button{flex:0 0 auto;min-width:46px;padding:7px 4px;border-radius:12px;background:var(--card);border:1px solid var(--edge);text-align:center}
 .strip b{display:block;font-size:16px}
@@ -305,7 +306,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-4';
+const APP_VER = '2026.12.13-5';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1139,7 +1140,7 @@ function vProduct() {
   if (!PR.data) return h + '<div class="card empty">불러오는 중…</div>';
   const d = PR.data;
   h += `<input type="text" id="prQ" value="${esc(PR.q)}" placeholder="제품명 · 컬러 · 사이즈 · 체형 검색" autocomplete="off">`;
-  h += `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px -2px 0;padding:0 2px 2px;scrollbar-width:none">${[{id:'all', name:'전체'}, ...d.categories].map(c => `<button class="pill ${PR.cat === c.id ? 'on' : ''}" style="flex:0 0 auto" data-act="prCat" data-v="${c.id}">${esc(c.name)} <span style="opacity:.6">${c.id === 'all' ? prShown().length : d.items.filter(p => p.cat === c.id).length}</span></button>`).join('')}</div>`;
+  h += `<div class="hwrap" style="display:flex;gap:6px;overflow-x:auto;margin:10px -2px 0;padding:0 2px 2px;scrollbar-width:none">${[{id:'all', name:'전체'}, ...d.categories].map(c => `<button class="pill ${PR.cat === c.id ? 'on' : ''}" style="flex:0 0 auto" data-act="prCat" data-v="${c.id}">${esc(c.name)} <span style="opacity:.6">${c.id === 'all' ? prShown().length : d.items.filter(p => p.cat === c.id).length}</span></button>`).join('')}</div>`;
   h += `<div id="plist">${prList()}</div>`;
   if (d.source) h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">${esc(d.source)}</div>`;
   return h;
