@@ -308,7 +308,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-7';
+const APP_VER = '2026.12.13-8';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1472,7 +1472,7 @@ function vStock() {
   if (QT.err) h += `<div class="warn">${esc(QT.err)}</div>`;
   h += skPills();
   h += `<div id="sklist">${skList()}</div>`;
-  h += `<button class="totop" id="toTop" onclick="scrollTo({top:0,behavior:'smooth'})" aria-label="맨 위로">↑</button>`;
+  h += `<button class="totop" id="toTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="맨 위로">↑</button>`;
   h += `<div class="mut" style="text-align:center;margin-top:10px;font-size:11px">위치: 상품 안내서 (2026-11-13) · 수량: ${QT.pos ? `다울포스 실시간 (${posTime()})` : (QT.base ? esc(QT.base.src) + ' + 이후 직원 수정' : '불러오는 중')}</div>`;
   return h;
 }
