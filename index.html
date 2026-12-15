@@ -308,7 +308,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.13-11';
+const APP_VER = '2026.12.15-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1312,11 +1312,12 @@ async function qtExport() {
   toast('최신 수량 불러오는 중…'); await qtLoad(true);
   if (!qtItems().length) { toast('재고 데이터를 불러오지 못했어요', true); return; }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = qtItems().map(it => { const [nm] = qtLabel(it); return [nm, it.c || '', it.s || '', it.b, qtOf(it).qty]; })
+  const low = !!SK.low;   // 품절·부족만 보기 켜져 있으면 3개 이하만 (발주 리스트)
+  const rows = qtItems().filter(it => !low || (!it.hide && qtOf(it).qty <= 3 && !(it.pid && ((PR.data && PR.data.items.find(p => p.id === it.pid)) || {}).cat === 'off'))).map(it => { const [nm] = qtLabel(it); return [nm, it.c || '', it.s || '', it.b, qtOf(it).qty]; })
     .sort((a, b) => a[0].localeCompare(b[0], 'ko') || a[1].localeCompare(b[1], 'ko') || String(a[2]).localeCompare(String(b[2])));
   const csv = '\ufeff' + [['제품명', '컬러', '사이즈', '바코드', '수량'].map(q).join(','), ...rows.map(r => [q(r[0]), q(r[1]), q(r[2]), '="' + r[3] + '"', r[4]].join(','))].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
-  a.download = `가로수길점_현재고_${T.date}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  a.download = `가로수길점_${low ? '품절부족' : '현재고'}_${T.date}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast(`${rows.length}줄 저장했어요`);
 }
 const qtFind = (pid, c, s) => qtItems().find(i => i.pid === pid && i.c === c && i.s === s);
@@ -1494,7 +1495,7 @@ function vStock() {
   h += inCard();
   h += `<div class="row" style="gap:6px;margin:2px 0 6px"><button class="pill ${SK.low ? 'on' : ''}" data-act="skLow">⚠️ 품절·부족만 보기</button><span class="grow"></span><span class="qc qz" style="font-size:11px">0 품절</span><span class="qc ql" style="font-size:11px">1~3 부족</span></div>`;
   h += `<div class="mut" style="font-size:11.5px;margin:0 2px 4px">SG1-03-05 = 1층 · 3번 랙 · 5단 / (03) = 왼쪽에서 3번째 박스 · 컬러를 누르면 수량 확인${adm ? ' · 위치 코드를 누르면 위치 수정' : ''}</div>`;
-  if (adm) h += `<div class="row" style="gap:6px;margin:4px 0"><button class="btn grow" data-act="skMove">📦 칸 통째로 이동</button></div><button class="btn" style="width:100%;margin:4px 0" data-act="qtXls">⬇️ 현재 재고 엑셀로 받기</button>`;
+  if (adm) h += `<div class="row" style="gap:6px;margin:4px 0"><button class="btn grow" data-act="skMove">📦 칸 통째로 이동</button></div><button class="btn" style="width:100%;margin:4px 0" data-act="qtXls">⬇️ ${SK.low ? '품절·부족 재고 엑셀로 받기 (발주용)' : '현재 재고 엑셀로 받기'}</button>`;
   if (QT.err) h += `<div class="warn">${esc(QT.err)}</div>`;
   h += skPills();
   h += `<div id="sklist">${skList()}</div>`;
