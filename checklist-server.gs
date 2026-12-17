@@ -30,6 +30,7 @@ function doGet(e) {
     if (q.loss) return out_(lossAll_());
     if (q.dp) return out_(dpAll_());
     if (q.visits) return out_(visits_(String(q.visits)));
+    if (q.naver) return out_(naver_());
     if (q.logs) return out_(rangeLog_(date_(q.from), date_(q.to)));
     if (q.pos) return out_(pos_(q));
     if (q.qdiff) return out_(qdAll_());
@@ -367,6 +368,50 @@ function saveDp_(b) {
     dpLog_(by, '제외 기록 삭제', dpDesc_(dpObj_(DO_KEYS, f.r))); so.deleteRow(f.i);
   } else throw Error('알 수 없는 요청');
   return b.lite ? {ok: true} : dpAll_();
+}
+
+/* ── 네이버 예약 메일 (12/17) — 이 계정 Gmail의 [네이버 예약] 메일을 읽어 예약 목록으로 (확정·취소, 예약번호 기준 최신 상태) ── */
+function naver_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('NAVER_B');
+  if (hit) return JSON.parse(hit);
+  const msgs = [];
+  GmailApp.search('subject:"[네이버 예약]" newer_than:90d', 0, 200).forEach(function (th) {
+    th.getMessages().forEach(function (m) { msgs.push(m); });
+  });
+  msgs.sort(function (a, b) { return a.getDate() - b.getDate(); });
+  const map = {};
+  msgs.forEach(function (m) {
+    const r = naverParse_(m.getSubject(), m.getPlainBody() || '');
+    if (!r) return;
+    const old = map[r.no] || {};
+    map[r.no] = {no: r.no, who: r.who || old.who || '', date: r.date || old.date || '', time: r.time || old.time || '', prod: r.prod || old.prod || '', req: r.req != null ? r.req : (old.req || ''), st: r.st, at: m.getDate().toISOString()};
+  });
+  const from = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), 'Asia/Seoul', 'yyyy-MM-dd');
+  const list = Object.keys(map).map(function (k) { return map[k]; }).filter(function (x) { return x.date && x.date >= from; });
+  list.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+  const res = {ok: true, list: list, at: new Date().toISOString()};
+  cache.put('NAVER_B', JSON.stringify(res), 120);
+  return res;
+}
+function naverParse_(subj, body) {
+  const t = String(body).replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' ');
+  const no = (t.match(/예약번호\s*(\d{6,})/) || [])[1];
+  if (!no) return null;
+  const val = function (lb) { const m = t.match(new RegExp(lb + '\\s*\\n?\\s*([^\\n]*)')); return m ? m[1].trim() : ''; };
+  let who = val('예약자명').replace(/\s*님$/, '');
+  const w = t.match(/이용일시\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*(?:\([^)]*\))?\s*(오전|오후)?\s*(\d{1,2}):(\d{2})/);
+  let date = '', time = '';
+  if (w) {
+    let h = +w[5]; if (w[4] === '오후' && h < 12) h += 12; if (w[4] === '오전' && h === 12) h = 0;
+    date = w[1] + '-' + ('0' + w[2]).slice(-2) + '-' + ('0' + w[3]).slice(-2);
+    time = ('0' + h).slice(-2) + ':' + w[6];
+  }
+  const req = val('요청사항');
+  return {no: no, who: who, date: date, time: time, prod: val('예약상품'), req: req === '-' ? '' : req, st: /취소/.test(subj) ? 'cancel' : 'ok'};
+}
+function testNaver() {   // 처음 한 번 실행 → Gmail 권한 허용. 실행 로그에 읽은 예약 목록이 나옴
+  CacheService.getScriptCache().remove('NAVER_B');
+  Logger.log(JSON.stringify(naver_().list, null, 1));
 }
 
 /* ── 체험단 방문 명단 (본사 공유 시트 읽기 전용) ── */
