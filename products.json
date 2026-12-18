@@ -3861,7 +3861,16 @@
     "products/p71-1.jpg",
     "products/p71-2.jpg",
     "products/p71-3.jpg"
-   ]
+   ],
+   "info": {
+    "price": {
+     "list": 16000,
+     "store": 14700,
+     "p10": 13230,
+     "p20": 12495,
+     "max": "21.9%"
+    }
+   }
   },
   {
    "id": "p72",
@@ -3881,7 +3890,16 @@
     "products/p72-1.jpg",
     "products/p72-2.jpg",
     "products/p72-3.jpg"
-   ]
+   ],
+   "info": {
+    "price": {
+     "list": 9000,
+     "store": 7000,
+     "p10": 6300,
+     "p20": 5950,
+     "max": "33.9%"
+    }
+   }
   },
   {
    "id": "p76",
