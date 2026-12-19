@@ -87,6 +87,8 @@ label.f{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-wei
 .tbl th.wsun,.tbl th.wsun small{color:#d23}.tbl th.wsat,.tbl th.wsat small{color:#36c}
 .tbl .sr{position:sticky;background:var(--card);z-index:1;min-width:var(--sw);width:var(--sw);font-size:11.5px;padding:4px 1px!important}
 .tbl{--sw:38px}@media (min-width:900px){.tbl{--sw:48px}}
+.msum{display:none}.msum table{width:100%;border-collapse:collapse;font-size:13px}.msum th,.msum td{padding:7px 4px;text-align:center;border-bottom:1px solid var(--edge)}.msum th{font-size:12px;color:var(--mut);font-weight:700}.msum td:first-child,.msum th:first-child{text-align:left}.msum td small{display:block;font-size:10.5px;color:var(--mut)}
+@media (max-width:699px){#mtbl .sr{display:none}.msum{display:block}}
 .tbl thead .sr{z-index:3;background:var(--soft);font-weight:700}
 .tbl tr.tot .sr{background:var(--soft)}
 .tbl .sr0{right:calc(var(--sw) * 4);box-shadow:-2px 0 0 var(--edge)}.tbl .srl{box-shadow:-2px 0 0 var(--edge)}.tbl .sr1{right:calc(var(--sw) * 3)}.tbl .sr2{right:calc(var(--sw) * 2)}.tbl .sr3{right:var(--sw)}.tbl .sr4{right:0}
@@ -308,7 +310,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.17-1';
+const APP_VER = '2026.12.19-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -591,9 +593,10 @@ function vMonth() {
   } else {
     const md = D.months[S.month] || {};
     h += `<div class="tbl" id="mtbl"><table><thead><tr><th>직원</th>${days.map(x => `<th class="${x.date === T.date ? 'tc' : ''} ${x.wd === '일' || x.hol ? 'wsun' : x.wd === '토' ? 'wsat' : ''}" ${x.hol ? `title="${esc(x.hol)}"` : ''}>${x.day}<small>${x.hol ? '공휴' : x.wd}</small></th>`).join('')}${adm ? STAT_HEAD : STAT_HEAD_S}</tr></thead><tbody>`;
-    h += staffFor(S.month).map((st, si) => `<tr class="${st.name === S.me ? 'me' : ''}"><td ${adm ? 'class="tap" data-act="staff"' : ''}>${esc(st.name)}<small>${esc(st.role)}</small></td>${days.map(x => `<td class="${x.date === T.date ? 'tc' : ''} ${adm ? 'tap' : ''}" ${adm ? `data-act="cell" data-i="${si}" data-v="${x.day}"` : ''}>${shiftChip((md[st.name] || {})[x.day], true)}</td>`).join('')}${adm ? statCells(md[st.name] || {}, days) : statCells(md[st.name] || {}, days, true)}</tr>`).join('');
+    h += staffFor(S.month).map((st, si) => `<tr class="${st.name === S.me ? 'me' : ''}"><td ${adm ? 'class="tap" data-act="staff"' : ''}>${esc(st.name)}<small>${esc(st.role)}</small></td>${days.map(x => `<td class="${x.date === T.date ? 'tc' : ''} ${adm ? 'tap' : ''}" ${adm ? `data-act="cell" data-i="${si}" data-v="${x.day}"` : ''}>${shiftChip((md[st.name] || {})[x.day], true)}</td>`).join('')}${adm ? statCells(md[st.name] || {}, days, false, st.name) : statCells(md[st.name] || {}, days, true)}</tr>`).join('');
     h += `<tr class="tot"><td>출근</td>${days.map(x => `<td>${x.on.length}</td>`).join('')}${adm ? '<td class="sr sr0"></td><td class="sr sr1"></td><td class="sr sr2"></td><td class="sr sr3"></td><td class="sr sr4"></td>' : '<td class="sr sr3 srl"></td><td class="sr sr4"></td>'}</tr></tbody></table></div>`;
-    if (adm) { const rq = needOff(days); h += `<div class="mut" style="margin-top:8px">이번 달 필요 휴무 <b>${rq.weekend}일</b> (주말) · 대체휴무 <b>${rq.hol}일</b>${rq.names.length ? ` (${rq.names.map(esc).join(', ')})` : ' (평일 공휴일 없음)'}<br>휴무 = ${C().restTypes.filter(v => !ALT.includes(v)).map(esc).join('·')} · 대체 칸 = 쓴 대체휴무/필요 · 연차 등은 기타</div>`; }
+    h += `<div class="card msum" style="margin-top:10px;padding:8px 12px"><table><thead><tr><th>직원</th>${(adm ? STAT_HEAD : STAT_HEAD_S).replace(/ class="[^"]*"/g, '')}</tr></thead><tbody>${staffFor(S.month).map(st => `<tr class="${st.name === S.me ? 'me' : ''}"><td><b>${esc(st.name)}</b></td>${(adm ? statCells(md[st.name] || {}, days, false, st.name) : statCells(md[st.name] || {}, days, true)).replace(/ class="sr[^"]*"/g, '')}</tr>`).join('')}</tbody></table></div>`;
+    if (adm) { const rq = needOff(days); h += `<div class="mut" style="margin-top:8px">이번 달 필요 휴무 <b>${rq.weekend}일</b> (주말) · 대체휴무 <b>${rq.hol}일</b>${rq.names.length ? ` (${rq.names.map(esc).join(', ')})` : ' (평일 공휴일 없음)'}<br>휴무 = ${C().restTypes.filter(v => !ALT.includes(v)).map(esc).join('·')} · 대체 칸 = 쓴 대체휴무/필요 (누르면 이월) · 연차 등은 기타</div>`; }
     h += `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:10px">${presetsFor(S.month).map(v => /!$/.test(v) ? `<span class="row" style="gap:3px">${shiftChip(v)}<span class="mut" style="font-size:11px">필수 출근</span></span>` : shiftChip(v)).join('')}${shiftChip('휴')}${shiftChip('요청휴무')}${shiftChip('대체휴무')}</div>`;
     if (adm) h += `<div class="row" style="margin-top:12px"><button class="btn grow" data-act="staff">직원 추가·수정</button></div><div class="mut" style="margin-top:8px">칸을 눌러 고친 뒤 아래 <b>저장</b>을 누르면 직원 화면에 반영돼요.</div>`;
   }
@@ -608,15 +611,34 @@ function needOff(days) {
   const hd = days.filter(x => x.hol && x.wd !== '토' && x.wd !== '일');
   return {weekend, hol:hd.length, total:weekend, names:hd.map(x => `${x.day}일 ${x.hol}`)};
 }
-function statCells(row, days, simple) {
+/* 대체휴무 이월 (12/19): config.altCarry = {'YYYY-MM': {이름: 그 달에서 다음 달로 넘긴 일수}} */
+const ymPrev = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+const carryOut = (ym, nm) => +(((C().altCarry || {})[ym] || {})[nm] || 0);
+function statCells(row, days, simple, nm) {
   const rest = C().restTypes || ['휴', '요청휴무', '대휴'];
   let work = 0, off = 0, alt = 0, etc = 0, blank = 0;
   days.forEach(x => { const v = String(row[x.day] || '').trim(); if (!v) blank++; else if (shift(v)) work++; else if (ALT.includes(v)) alt++; else if (rest.includes(v)) off++; else etc++; });
   if (simple) return `<td class="sr sr3 srl"><b>${work}</b></td><td class="sr sr4"><b>${off + alt}</b></td>`;
   const rq = needOff(days), need = rq.total, diff = off - need;
-  const ac = !rq.hol && !alt ? '<span class="mut">–</span>' : `<b style="color:${alt === rq.hol ? 'var(--ok)' : alt < rq.hol ? 'var(--dan)' : '#c77700'}">${alt}/${rq.hol}</b>`;
+  const cin = nm ? carryOut(ymPrev(S.month), nm) : 0, cout = nm ? carryOut(S.month, nm) : 0, needA = rq.hol + cin, got = alt + cout;
+  const acIn = !needA && !alt ? '<span class="mut">–</span>' : `<b style="color:${got === needA ? 'var(--ok)' : got < needA ? 'var(--dan)' : '#c77700'}">${alt}/${needA}</b>${cin ? `<small>이월 ${cin} 포함</small>` : ''}${cout ? `<small>${cout} 이월</small>` : ''}`;
+  const ac = nm ? `<span data-act="altCarry" data-v="${esc(nm)}" style="cursor:pointer;display:block">${acIn}</span>` : acIn;
   const dc = diff === 0 ? '<b style="color:var(--ok)">✓</b>' : diff < 0 ? `<b style="color:var(--dan)">${diff}</b>` : `<b style="color:#c77700">+${diff}</b>`;
   return `<td class="sr sr0"><b>${work}</b>${blank ? `<small>빈${blank}</small>` : ''}</td><td class="sr sr1"><b>${off}</b>${etc ? `<small>기타${etc}</small>` : ''}</td><td class="sr sr2">${need}</td><td class="sr sr3">${dc}</td><td class="sr sr4">${ac}</td>`;
+}
+function altCarrySheet(nm) {
+  if (!admin()) return;
+  const days = monthDays(S.month), row = (D.months[S.month] || {})[nm] || {}, [, m] = S.month.split('-').map(Number), nm2 = m === 12 ? 1 : m + 1;
+  const alt = days.filter(x => ALT.includes(String(row[x.day] || '').trim())).length, need = needOff(days).hol + carryOut(ymPrev(S.month), nm), cur = carryOut(S.month, nm), left = Math.max(0, need - alt);
+  const max = Math.max(left, cur);
+  sheet(`<h2>${esc(nm)} · ${m}월 대체휴무</h2><div class="mut" style="margin-bottom:10px">쓴 대체휴무 ${alt}일 / 필요 ${need}일${cur ? ` · 지금 ${cur}일 이월됨` : ''}</div>
+   ${max ? `<div class="mut" style="font-size:13px;margin-bottom:6px">못 쓴 대체휴무를 ${nm2}월로 넘겨요</div><div class="pick">${Array.from({length:max + 1}, (_, i) => `<button data-n="${i}" class="${i === cur ? 'sel' : ''}">${i ? `${i}일 이월` : '이월 안 함'}</button>`).join('')}</div>` : '<div class="empty">이월할 대체휴무가 없어요</div>'}
+   <div class="mut" style="font-size:12px;margin-top:10px">${nm2}월 표 대체 칸에 더해져요. ${nm2}월에 '대휴'를 넣으면 채워져요.</div>`);
+  $('sheetIn').querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.n, ac = clone(C().altCarry || {}); ac[S.month] = ac[S.month] || {};
+    if (n) ac[S.month][nm] = n; else { delete ac[S.month][nm]; if (!Object.keys(ac[S.month]).length) delete ac[S.month]; }
+    D.config = {...C(), altCarry:ac}; closeSheet(); render(); markDirty('대체휴무 이월 변경됨 · 아래 저장을 눌러 주세요');
+  });
 }
 function cellSheet(si, day) {
   const st = staffFor(S.month)[si], key = S.month, md = D.months[key] || {}, cur = String((md[st.name] || {})[day] || '');
@@ -2454,6 +2476,7 @@ document.addEventListener('click', async e => {
     case 'mDate': S.mDate = v; break;
     case 'cell': cellSheet(+a.dataset.i, +v); return;
     case 'staff': staffSheet(); return;
+    case 'altCarry': altCarrySheet(v); return;
     case 'dMove': { if (S.edit && !(await ask('편집 중인 조닝을 저장하지 않고 이동할까요?', '이동', true))) return; const ks = monthKeys(), k = ks[ks.indexOf(S.dDate.slice(0, 7)) + +v]; if (!k) return; S.edit = null; S.dHour = null; const ds = monthDays(k); S.dDate = (ds.find(x => x.date === T.date) || ds.find(x => x.on.length) || ds[0]).date; break; }
     case 'dDate': if (S.edit && !(await ask('편집 중인 조닝을 저장하지 않고 이동할까요?', '이동', true))) return; S.edit = null; S.dDate = v; S.dHour = null; break;
     case 'dView': S.dView = v; ls.set('dView2', v); break;
