@@ -244,6 +244,7 @@ const S = {
 };
 (() => { try { const v = JSON.parse(sessionStorage.getItem('dsh_view') || 'null'); if (v) { Object.assign(S, v); sessionStorage.removeItem('dsh_view'); } } catch {} })();
 const C = () => Object.assign({}, DEF, D.config || {});
+var MSCR = {};
 const admin = () => S.canEdit;
 const HOURS = () => { const h = C().hours; return Array.from({length:Math.max(0, h.close - h.open)}, (_, i) => h.open + i); };
 
@@ -310,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.19-1';
+const APP_VER = '2026.12.19-2';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -592,7 +593,7 @@ function vMonth() {
     }
   } else {
     const md = D.months[S.month] || {};
-    h += `<div class="tbl" id="mtbl"><table><thead><tr><th>직원</th>${days.map(x => `<th class="${x.date === T.date ? 'tc' : ''} ${x.wd === '일' || x.hol ? 'wsun' : x.wd === '토' ? 'wsat' : ''}" ${x.hol ? `title="${esc(x.hol)}"` : ''}>${x.day}<small>${x.hol ? '공휴' : x.wd}</small></th>`).join('')}${adm ? STAT_HEAD : STAT_HEAD_S}</tr></thead><tbody>`;
+    h += `<div class="tbl" id="mtbl" data-m="${S.month}"><table><thead><tr><th>직원</th>${days.map(x => `<th class="${x.date === T.date ? 'tc' : ''} ${x.wd === '일' || x.hol ? 'wsun' : x.wd === '토' ? 'wsat' : ''}" ${x.hol ? `title="${esc(x.hol)}"` : ''}>${x.day}<small>${x.hol ? '공휴' : x.wd}</small></th>`).join('')}${adm ? STAT_HEAD : STAT_HEAD_S}</tr></thead><tbody>`;
     h += staffFor(S.month).map((st, si) => `<tr class="${st.name === S.me ? 'me' : ''}"><td ${adm ? 'class="tap" data-act="staff"' : ''}>${esc(st.name)}<small>${esc(st.role)}</small></td>${days.map(x => `<td class="${x.date === T.date ? 'tc' : ''} ${adm ? 'tap' : ''}" ${adm ? `data-act="cell" data-i="${si}" data-v="${x.day}"` : ''}>${shiftChip((md[st.name] || {})[x.day], true)}</td>`).join('')}${adm ? statCells(md[st.name] || {}, days, false, st.name) : statCells(md[st.name] || {}, days, true)}</tr>`).join('');
     h += `<tr class="tot"><td>출근</td>${days.map(x => `<td>${x.on.length}</td>`).join('')}${adm ? '<td class="sr sr0"></td><td class="sr sr1"></td><td class="sr sr2"></td><td class="sr sr3"></td><td class="sr sr4"></td>' : '<td class="sr sr3 srl"></td><td class="sr sr4"></td>'}</tr></tbody></table></div>`;
     h += `<div class="card msum" style="margin-top:10px;padding:8px 12px"><table><thead><tr><th>직원</th>${(adm ? STAT_HEAD : STAT_HEAD_S).replace(/ class="[^"]*"/g, '')}</tr></thead><tbody>${staffFor(S.month).map(st => `<tr class="${st.name === S.me ? 'me' : ''}"><td><b>${esc(st.name)}</b></td>${(adm ? statCells(md[st.name] || {}, days, false, st.name) : statCells(md[st.name] || {}, days, true)).replace(/ class="sr[^"]*"/g, '')}</tr>`).join('')}</tbody></table></div>`;
@@ -2353,13 +2354,15 @@ function render() {
   $('bars').innerHTML = bars;
   if (!S.ready && !D.config) { $('view').innerHTML = `<div class="card empty">${S.offline ? '로그인이 필요해요.' : '불러오는 중…'}</div>`; return; }
   const tbl = $('mtbl') || $('dtbl'), keep = tbl ? [tbl.id, tbl.scrollLeft, tbl.scrollTop] : null;
+  if (tbl && tbl.id === 'mtbl' && tbl.dataset.m) MSCR[tbl.dataset.m] = tbl.scrollLeft;   // 12/19: 달마다 가로 스크롤 따로 기억
   $('view').innerHTML = ({today:vToday, month:vMonth, daily:vDaily, notice:vNotice, set:vSet, manual:vManual, check:vCheck, ckhist:vCkHist, log:vLog, product:vProduct, todo:vTodo, stock:vStock, consult:vConsult, pdetail:vPDetail, vmd:vVmd, dp:vDp, top:vTop, sales:vSales})[S.tab]();
   $('foot').innerHTML = (D.updated ? '마지막 업데이트 ' + esc(D.updated) : '');
   $('saveBar').style.display = adm && S.dirty ? 'flex' : 'none';
   $('saveBar').innerHTML = `<span class="grow">저장 안 된 변경 ${S.dirty}건</span><button class="btn sm" data-act="discardAll" style="background:transparent;color:inherit;border-color:#fff6">되돌리기</button><button class="btn sm" data-act="saveAll" style="background:var(--rev);color:var(--acc);border:0" ${S.saving ? 'disabled' : ''}>${S.saving ? '저장 중…' : '저장'}</button>`;
   document.querySelectorAll('.strip').forEach(s => { const o = s.querySelector('.on'); if (o) s.scrollLeft = o.offsetLeft - s.clientWidth / 2 + o.clientWidth / 2; });
   const nt = $('mtbl') || $('dtbl');
-  if (nt && keep && keep[0] === nt.id) { nt.scrollLeft = keep[1]; nt.scrollTop = keep[2]; }
+  if (nt && nt.id === 'mtbl' && MSCR[nt.dataset.m] != null) { nt.scrollLeft = MSCR[nt.dataset.m]; if (keep && keep[0] === 'mtbl') nt.scrollTop = keep[2]; }
+  else if (nt && keep && keep[0] === nt.id && nt.id !== 'mtbl') { nt.scrollLeft = keep[1]; nt.scrollTop = keep[2]; }
   else if (nt && nt.id === 'mtbl') { const c = nt.querySelector('th.tc'); if (c) nt.scrollLeft += c.getBoundingClientRect().left - nt.querySelector('th').getBoundingClientRect().right; }
 }
 $('meBtn').onclick = pickMe;
