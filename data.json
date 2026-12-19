@@ -550,16 +550,12 @@
     "text": "가격 · POP · 가격택 점검"
    },
    {
-    "id": "idle-set",
-    "text": "세트 상품 점검"
-   },
-   {
     "id": "idle-bag",
     "text": "쇼핑백 리필 (쇼핑백 수량 체크 겸)"
    },
    {
     "id": "idle-quality",
-    "text": "상품 체크 (보풀 · 먼지 · 버튼)"
+    "text": "상품 체크 (보풀 · 먼지 · 버튼 · 스팀)"
    },
    {
     "id": "idle-refill",
@@ -582,16 +578,24 @@
     "text": "행거 상품 사이즈 순서 정리"
    },
    {
-    "id": "idle-drawer",
-    "text": "시착 서랍 빈 사이즈 채우기"
-   },
-   {
     "id": "idle-fold",
     "text": "테이블 상품 개기 · 각 맞추기"
    },
    {
     "id": "idle-mirror",
     "text": "거울 · 유리 손자국 닦기"
+   },
+   {
+    "id": "idle-stairs",
+    "text": "계단 쓸기"
+   },
+   {
+    "id": "idle-outside",
+    "text": "1층 윈도우 앞쪽 외부 쓸기"
+   },
+   {
+    "id": "idle-trybra",
+    "text": "시착 브라 오염 체크"
    }
   ],
   "monthStaff": {
