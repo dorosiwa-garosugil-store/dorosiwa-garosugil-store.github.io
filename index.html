@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-6';
+const APP_VER = '2026.12.22-7';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -711,7 +711,7 @@ async function ibOrderFile(inp) {
 function ibAudio() { try { if (!IB.ac) IB.ac = new (window.AudioContext || window.webkitAudioContext)(); if (IB.ac.state === 'suspended') IB.ac.resume(); } catch (e) {} }
 function ibBeep(ok) {
   const ac = IB.ac; if (!ac) return;
-  try { (ok ? [[0, 1760]] : [[0, 440], [0.16, 440]]).forEach(([t, f]) => { const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11); o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.12); }); } catch (e) {}
+  try { (ok ? [[0, 2700]] : [[0, 600], [0.2, 600]]).forEach(([t, f]) => { const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(1, t0 + 0.005); g.gain.setValueAtTime(1, t0 + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15); o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.16); }); } catch (e) {}
 }
 const ibBeepFor = b => { const o = ibCur(), r = o && ibRows(o).find(x => x.b === b); ibBeep(!r || r.st === 'ok' || r.st === 'short'); };
 function ibHit(txt) {
