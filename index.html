@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-7';
+const APP_VER = '2026.12.22-8';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -732,10 +732,12 @@ async function ibDetector() {
 }
 async function ibCamOpen() {
   ibAudio();
-  sheet(`<h2>카메라로 찍기</h2><div style="position:relative;width:100%;border-radius:12px;overflow:hidden;background:#000;min-height:220px"><video id="ibV" playsinline muted autoplay style="width:100%;display:block"></video><div id="ibCam"></div><div id="ibFrame" style="position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .15s"></div></div>
-   <div class="row" style="gap:6px;margin-top:8px" id="ibCtl"></div>
+  sheet(`<h2>카메라로 찍기</h2><div id="ibBox" style="position:relative;width:100%;height:min(260px,38vh);border-radius:12px;overflow:hidden;background:#000"><video id="ibV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><div id="ibCam"></div><div id="ibFrame" style="position:absolute;left:7%;right:7%;top:22%;bottom:22%;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .15s"></div></div>
+   <div class="row" style="gap:6px;margin-top:8px;align-items:center"><button class="pill" id="ibPause">⏸ 잠시 멈춤</button><span class="row grow" style="gap:6px;align-items:center" id="ibCtl"></span></div>
    <div id="ibCamMsg" class="mut" style="margin-top:10px;font-size:14px;min-height:40px">바코드를 네모 안에 맞춰 주세요 · 10~20cm 거리</div><button class="btn pri" style="width:100%;margin-top:8px" id="ibCamX">다 찍었어요</button>`, ibCamStop);
   $('ibCamX').onclick = closeSheet;
+  $('ibPause').onclick = () => { const c = IB.cam; if (!c) return; c.paused = !c.paused; const v = $('ibV'); if (v) c.paused ? v.pause() : v.play().catch(() => {}); if (c.h5) { try { c.paused ? c.h5.pause(true) : c.h5.resume(); } catch (e) {} }
+    $('ibPause').textContent = c.paused ? '▶ 다시 찍기' : '⏸ 잠시 멈춤'; $('ibPause').classList.toggle('on', c.paused); const f = $('ibFrame'); if (f) f.style.borderColor = c.paused ? '#888' : '#fff'; };
   const msg = t => { const m = $('ibCamMsg'); if (m) m.innerHTML = t; };
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}}); }
@@ -768,10 +770,11 @@ async function ibCamOpen() {
   let busy = false, errs = 0;
   const loop = async () => {
     if (!IB.cam || IB.cam.stop) return;
-    if (!busy && v.readyState >= 2 && v.videoWidth) {
+    if (!busy && !IB.cam.paused && v.readyState >= 2 && v.videoWidth) {
       busy = true;
       try { // 네모 부분만 잘라서 확대 → 멀리서도 잘 읽힘
-        const W = v.videoWidth, H = v.videoHeight, sx = W * .08, sy = H * .25, sw = W * .84, sh = H * .5;
+        const W = v.videoWidth, H = v.videoHeight, cw = v.clientWidth || W, ch = v.clientHeight || H, k = Math.max(cw / W, ch / H), vw = cw / k, vh = ch / k;   // 화면에 보이는 부분(가운데 잘림) → 네모 영역을 영상 좌표로
+        const sx = (W - vw) / 2 + vw * .03, sy = (H - vh) / 2 + vh * .12, sw = vw * .94, sh = vh * .76;
         cv.width = Math.min(1600, sw); cv.height = Math.round(cv.width * sh / sw); cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         let r = await det.detect(cv); if (!r.length) r = await det.detect(v);
         if (r.length) ibHit(r[0].rawValue);
