@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-5';
+const APP_VER = '2026.12.22-6';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -722,12 +722,13 @@ function ibHit(txt) {
   const f = $('ibFrame'); if (f) { f.style.borderColor = '#2fd27a'; setTimeout(() => { if ($('ibFrame')) $('ibFrame').style.borderColor = '#fff'; }, 350); }
 }
 async function ibDetector() {
-  const F = ['ean_13', 'ean_8', 'code_128', 'upc_a'];
-  try { if ('BarcodeDetector' in window) { const ok = await BarcodeDetector.getSupportedFormats(); if (ok.includes('ean_13')) return new BarcodeDetector({formats:F.filter(f => ok.includes(f))}); } } catch (e) {}
-  for (const u of ['https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js', 'https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.js']) {
-    try { const m = await import(u); const BD = m.BarcodeDetector || (m.default && m.default.BarcodeDetector) || m.default; if (BD) return new BD({formats:F}); } catch (e) {}
+  const F = ['ean_13', 'ean_8', 'code_128', 'upc_a'], blank = document.createElement('canvas'); blank.width = blank.height = 16;
+  const test = async d => { await d.detect(blank); return d; };   // 인식기가 실제로 돌아가는지 확인 (wasm 못 받으면 여기서 실패)
+  try { if ('BarcodeDetector' in window) { const ok = await BarcodeDetector.getSupportedFormats(); if (ok.includes('ean_13')) return [await test(new BarcodeDetector({formats:F.filter(f => ok.includes(f))})), '기본']; } } catch (e) {}
+  for (const u of ['https://esm.sh/barcode-detector@2/pure', 'https://cdn.jsdelivr.net/npm/barcode-detector@2/pure/+esm', 'https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm']) {
+    try { const m = await import(u); const BD = m.BarcodeDetector || (m.default && m.default.BarcodeDetector); if (BD) return [await test(new BD({formats:F})), 'zxing']; } catch (e) { console.warn('ib det', u, e); }
   }
-  return null;
+  return [null, ''];
 }
 async function ibCamOpen() {
   ibAudio();
@@ -751,17 +752,20 @@ async function ibCamOpen() {
     if (cap.zoom) { try { await track.applyConstraints({advanced:[{zoom:+$('ibZoom').value}]}); } catch (e) {} $('ibZoom').oninput = e => track.applyConstraints({advanced:[{zoom:+e.target.value}]}).catch(() => {}); }
     if (cap.torch) { let on = false; $('ibTorch').onclick = () => { on = !on; track.applyConstraints({advanced:[{torch:on}]}).catch(() => {}); $('ibTorch').classList.toggle('on', on); }; }
   } catch (e) {}
-  const det = await ibDetector();
+  msg('인식기 준비 중…');
+  const [det, eng] = IB.forceOld ? [null, ''] : await ibDetector();
   if (!det) { // 예전 방식
     stream.getTracks().forEach(t => t.stop()); IB.cam = null; v.remove(); $('ibFrame') && $('ibFrame').remove();
     try { await loadJs('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js');
       const F = Html5QrcodeSupportedFormats, q = new Html5Qrcode('ibCam', {formatsToSupport:[F.EAN_13, F.EAN_8, F.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
-      IB.cam = {h5:q}; await q.start({facingMode:'environment'}, {fps:15, disableFlip:true, qrbox:(w, h) => ({width:Math.floor(w * .9), height:Math.floor(h * .45)}), videoConstraints:{facingMode:'environment', width:{ideal:1920}, height:{ideal:1080}}}, ibHit, () => {});
+      IB.cam = {h5:q}; msg('바코드를 네모 안에 맞춰 주세요 <small>(인식기: 기본 2)</small>'); await q.start({facingMode:'environment'}, {fps:15, disableFlip:true, qrbox:(w, h) => ({width:Math.floor(w * .9), height:Math.floor(h * .45)}), videoConstraints:{facingMode:'environment', width:{ideal:1920}, height:{ideal:1080}}}, ibHit, () => {});
     } catch (e) { msg('<span style="color:var(--dan)">카메라 인식기를 불러오지 못했어요. 리더기나 직접 입력을 써 주세요.</span>'); }
     return;
   }
+  msg(`바코드를 네모 안에 맞춰 주세요 · 10~20cm 거리 <small>(인식기: ${eng})</small> <button class="link" id="ibOld" style="font-size:12px">안 찍히면 다른 방식</button>`);
+  $('ibOld') && ($('ibOld').onclick = () => { IB.forceOld = true; closeSheet(); setTimeout(ibCamOpen, 200); });
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
-  let busy = false;
+  let busy = false, errs = 0;
   const loop = async () => {
     if (!IB.cam || IB.cam.stop) return;
     if (!busy && v.readyState >= 2 && v.videoWidth) {
@@ -771,7 +775,7 @@ async function ibCamOpen() {
         cv.width = Math.min(1600, sw); cv.height = Math.round(cv.width * sh / sw); cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         let r = await det.detect(cv); if (!r.length) r = await det.detect(v);
         if (r.length) ibHit(r[0].rawValue);
-      } catch (e) {}
+      } catch (e) { if (++errs === 20) msg('<span style="color:var(--dan)">인식기 오류 · 다른 방식으로 바꿔요</span>'), IB.forceOld = true, setTimeout(() => { closeSheet(); setTimeout(ibCamOpen, 200); }, 800); }
       busy = false;
     }
     setTimeout(loop, 70);
