@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-1';
+const APP_VER = '2026.12.22-2';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -655,13 +655,14 @@ function vInb() {
   if (!o) {
     let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">입고 체크</b><button class="pill" data-act="ibRe">↻</button></div>`;
     if (!ckUrl()) return h + `<div class="card empty">서버 연결이 필요해요</div>`;
-    h += `<button class="btn pri" style="width:100%;margin-bottom:10px" data-act="ibNew">+ 새 입고 체크</button>`;
-    h += `<div class="mut" style="font-size:12.5px;margin:0 2px 10px">박스를 열면 바코드를 찍고 출고 내역서랑 맞춰 본 뒤 '완료'를 눌러 주세요</div>`;
+    h += `<label class="btn pri" style="display:block;text-align:center;width:100%;margin-bottom:8px;cursor:pointer">📄 발주 엑셀 미리 올리기<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="ibPreFile(this)"></label>`;
+    h += `<div class="mut" style="font-size:12.5px;margin:0 2px 10px">발주 넣고 포스에서 받은 '발주상품목록' 엑셀을 올려 두면 '입고 대기'로 떠요. 택배가 오면 그 발주를 눌러서 바코드를 찍고 출고 내역서랑 맞춰 본 뒤 '완료'를 눌러 주세요.</div>`;
     if (IB.err) h += `<div class="warn">${esc(IB.err)}</div>`;
     if (!IB.list) return h + `<div class="card empty">불러오는 중…</div>`;
     if (!IB.list.length) return h + `<div class="card empty">아직 입고 체크가 없어요</div>`;
     return h + IB.list.map(x => { const sc = Object.values(x.scan).reduce((a, v) => a + v, 0), oq = x.order.reduce((a, r) => a + r[1], 0);
-      return `<button class="card row" style="width:100%;text-align:left;gap:10px" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} · ${esc(x.by || '')} · 찍음 ${sc}${oq ? ` / 발주 ${oq}` : ''}개</span></span>${x.done ? `<span style="color:var(--ok);font-weight:750;font-size:13px">완료 ✓<br><small class="mut">${esc(x.done.by || '')}</small></span>` : '<span style="color:#c77700;font-weight:750;font-size:13px">진행 중</span>'}</button>`; }).join('');
+      const stt = x.done ? `<span style="color:var(--ok);font-weight:750;font-size:13px">완료 ✓<br><small class="mut">${esc(x.done.by || '')}</small></span>` : sc ? '<span style="color:#c77700;font-weight:750;font-size:13px">찍는 중</span>' : '<span style="color:var(--dan);font-weight:750;font-size:13px">입고 대기</span>';
+      return `<button class="card row" style="width:100%;text-align:left;gap:10px" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} 올림${x.by ? ` · ${esc(x.by)}` : ''} · ${oq ? `발주 ${oq}개 · ` : ''}찍음 ${sc}개</span></span>${stt}</button>`; }).join('') + `<button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
   }
   const rows = ibRows(o), sc = rows.reduce((a, r) => a + r.s, 0), oq = rows.reduce((a, r) => a + r.q, 0), cnt = k => rows.filter(r => r.st === k).length;
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="ibBack">‹ 목록</button><b style="font-size:17px;margin-left:6px" class="grow">${esc(o.title || o.date + ' 입고')}</b><button class="pill" data-act="ibRe">↻</button></div>`;
@@ -684,7 +685,7 @@ function vInb() {
   return h;
 }
 function ibNewSheet() {
-  const d = new Date(), t = `${d.getMonth() + 1}/${d.getDate()} 입고`;
+  const d = new Date(), t = `${d.getMonth() + 1}/${d.getDate()} 입고 (발주 없음)`;
   sheet(`<h2>새 입고 체크</h2><label class="mut" style="font-size:13px">이름</label><input id="ibT" value="${esc(t)}" style="width:100%;margin:4px 0 12px"><label class="mut" style="font-size:13px">발주 엑셀 (선택 · 포스 '발주상품목록' 엑셀)</label><input id="ibF" type="file" accept=".xlsx,.xls,.csv" style="width:100%;margin:6px 0 14px"><div class="mut" style="font-size:12px;margin-bottom:12px">발주 엑셀을 올리면 찍을 때마다 발주 수량이랑 바로 비교돼요. 없어도 시작할 수 있어요.</div><button class="btn pri" style="width:100%" id="ibGo">시작하기</button>`);
   $('ibGo').onclick = async () => {
     const title = $('ibT').value.trim() || t, f = $('ibF').files[0], btn = $('ibGo'); btn.disabled = true; btn.textContent = '만드는 중…';
@@ -693,6 +694,12 @@ function ibNewSheet() {
       const j = await ibPost({op:'new', id, title, order, oname:f ? f.name : ''}); ibPut(j.item); IB.cur = id; IB.last = null; IB.f = 'all'; closeSheet(); render(); setTimeout(() => $('ibIn') && $('ibIn').focus(), 50);
     } catch (e) { toast(String(e.message || e), true); btn.disabled = false; btn.textContent = '시작하기'; }
   };
+}
+async function ibPreFile(inp) {
+  const f = inp.files[0]; if (!f) return; inp.value = '';
+  try { const order = await ibParse(f), d = new Date(), id = 'ib' + Date.now().toString(36);
+    const j = await ibPost({op:'new', id, title:`${d.getMonth() + 1}/${d.getDate()} 발주`, order, oname:f.name}); ibPut(j.item); toast(`입고 대기로 올렸어요 · ${order.length}줄 ${order.reduce((a, r) => a + r[1], 0)}개`); render(); }
+  catch (e) { toast(String(e.message || e), true); }
 }
 async function ibOrderFile(inp) {
   const f = inp.files[0], o = ibCur(); if (!f || !o) return;
