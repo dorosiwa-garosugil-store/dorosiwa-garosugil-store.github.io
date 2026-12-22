@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-2';
+const APP_VER = '2026.12.22-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -655,7 +655,7 @@ function vInb() {
   if (!o) {
     let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">입고 체크</b><button class="pill" data-act="ibRe">↻</button></div>`;
     if (!ckUrl()) return h + `<div class="card empty">서버 연결이 필요해요</div>`;
-    h += `<label class="btn pri" style="display:block;text-align:center;width:100%;margin-bottom:8px;cursor:pointer">📄 발주 엑셀 미리 올리기<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="ibPreFile(this)"></label>`;
+    h += `<label class="btn pri" style="display:flex;align-items:center;justify-content:center;width:100%;margin-bottom:8px;cursor:pointer">📄 발주 엑셀 미리 올리기<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="ibPreFile(this)"></label>`;
     h += `<div class="mut" style="font-size:12.5px;margin:0 2px 10px">발주 넣고 포스에서 받은 '발주상품목록' 엑셀을 올려 두면 '입고 대기'로 떠요. 택배가 오면 그 발주를 눌러서 바코드를 찍고 출고 내역서랑 맞춰 본 뒤 '완료'를 눌러 주세요.</div>`;
     if (IB.err) h += `<div class="warn">${esc(IB.err)}</div>`;
     if (!IB.list) return h + `<div class="card empty">불러오는 중…</div>`;
