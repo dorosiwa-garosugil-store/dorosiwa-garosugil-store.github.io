@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-3';
+const APP_VER = '2026.12.22-4';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -659,7 +659,7 @@ function vInb() {
     h += `<div class="mut" style="font-size:12.5px;margin:0 2px 10px">발주 넣고 포스에서 받은 '발주상품목록' 엑셀을 올려 두면 '입고 대기'로 떠요. 택배가 오면 그 발주를 눌러서 바코드를 찍고 출고 내역서랑 맞춰 본 뒤 '완료'를 눌러 주세요.</div>`;
     if (IB.err) h += `<div class="warn">${esc(IB.err)}</div>`;
     if (!IB.list) return h + `<div class="card empty">불러오는 중…</div>`;
-    if (!IB.list.length) return h + `<div class="card empty">아직 입고 체크가 없어요</div>`;
+    if (!IB.list.length) return h + `<div class="card empty">아직 입고 체크가 없어요</div><button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
     return h + IB.list.map(x => { const sc = Object.values(x.scan).reduce((a, v) => a + v, 0), oq = x.order.reduce((a, r) => a + r[1], 0);
       const stt = x.done ? `<span style="color:var(--ok);font-weight:750;font-size:13px">완료 ✓<br><small class="mut">${esc(x.done.by || '')}</small></span>` : sc ? '<span style="color:#c77700;font-weight:750;font-size:13px">찍는 중</span>' : '<span style="color:var(--dan);font-weight:750;font-size:13px">입고 대기</span>';
       return `<button class="card row" style="width:100%;text-align:left;gap:10px" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} 올림${x.by ? ` · ${esc(x.by)}` : ''} · ${oq ? `발주 ${oq}개 · ` : ''}찍음 ${sc}개</span></span>${stt}</button>`; }).join('') + `<button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
@@ -706,22 +706,71 @@ async function ibOrderFile(inp) {
   try { const order = await ibParse(f); await ibFlush(); const j = await ibPost({op:'order', id:o.id, order, oname:f.name}); ibPut(ibApplyPend(j.item)); toast(`발주 ${order.length}줄 올렸어요`); render(); }
   catch (e) { toast(String(e.message || e), true); }
 }
-async function ibCamOpen() {
-  sheet(`<h2>카메라로 찍기</h2><div id="ibCam" style="width:100%;border-radius:12px;overflow:hidden;background:#000;min-height:200px"></div><div id="ibCamMsg" class="mut" style="margin-top:10px;font-size:14px;min-height:40px">바코드를 화면 가운데에 맞춰 주세요</div><button class="btn pri" style="width:100%;margin-top:8px" id="ibCamX">다 찍었어요</button>`, ibCamStop);
-  $('ibCamX').onclick = closeSheet;
-  try {
-    await loadJs('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js');
-    const F = Html5QrcodeSupportedFormats, q = new Html5Qrcode('ibCam', {formatsToSupport:[F.EAN_13, F.EAN_8, F.CODE_128, F.UPC_A, F.CODE_39], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
-    IB.cam = q;
-    await q.start({facingMode:'environment'}, {fps:10, qrbox:(w, h) => ({width:Math.min(w - 20, 300), height:110})}, txt => {
-      const now = Date.now(); if (IB.camLast[0] === txt && now - IB.camLast[1] < 1500) return; IB.camLast = [txt, now];
-      ibAdd(txt, 1); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-      const o = ibCur(), r = o && ibRows(o).find(x => x.b === txt.replace(/[^0-9A-Za-z-]/g, ''));
-      const m = $('ibCamMsg'); if (m && r) m.innerHTML = `<b style="color:var(--ink)">${esc(r.n || r.b)}</b> ${esc(r.sp)} · <b>${r.s}</b>${r.q ? ` / ${r.q}` : ''}개 <span style="color:${IB_ST[r.st][1]};font-weight:750">${IB_ST[r.st][0]}</span>`;
-    }, () => {});
-  } catch (e) { const m = $('ibCamMsg'); if (m) m.innerHTML = `<span style="color:var(--dan)">카메라를 켤 수 없어요. 브라우저 카메라 권한을 허용해 주세요.</span>`; IB.cam = null; }
+/* 카메라 (12/22 개선): 고해상도 + 연속 초점 + 빠른 인식기(기본 BarcodeDetector → 없으면 zxing-wasm 폴리필) · 안 되면 html5-qrcode */
+function ibHit(txt) {
+  const now = Date.now(); if (IB.camLast[0] === txt && now - IB.camLast[1] < 1500) return; IB.camLast = [txt, now];
+  ibAdd(txt, 1); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+  const o = ibCur(), r = o && ibRows(o).find(x => x.b === txt.replace(/[^0-9A-Za-z-]/g, ''));
+  const m = $('ibCamMsg'); if (m && r) m.innerHTML = `<b style="color:var(--ink)">${esc(r.n || r.b)}</b> ${esc(r.sp)} · <b>${r.s}</b>${r.q ? ` / ${r.q}` : ''}개 <span style="color:${IB_ST[r.st][1]};font-weight:750">${IB_ST[r.st][0]}</span>`;
+  const f = $('ibFrame'); if (f) { f.style.borderColor = '#2fd27a'; setTimeout(() => { if ($('ibFrame')) $('ibFrame').style.borderColor = '#fff'; }, 350); }
 }
-function ibCamStop() { const q = IB.cam; IB.cam = null; if (q) q.stop().catch(() => {}).finally(() => { try { q.clear(); } catch (e) {} }); render(); }
+async function ibDetector() {
+  const F = ['ean_13', 'ean_8', 'code_128', 'upc_a'];
+  try { if ('BarcodeDetector' in window) { const ok = await BarcodeDetector.getSupportedFormats(); if (ok.includes('ean_13')) return new BarcodeDetector({formats:F.filter(f => ok.includes(f))}); } } catch (e) {}
+  for (const u of ['https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.min.js', 'https://cdn.jsdelivr.net/npm/barcode-detector@2/dist/es/pure.js']) {
+    try { const m = await import(u); const BD = m.BarcodeDetector || (m.default && m.default.BarcodeDetector) || m.default; if (BD) return new BD({formats:F}); } catch (e) {}
+  }
+  return null;
+}
+async function ibCamOpen() {
+  sheet(`<h2>카메라로 찍기</h2><div style="position:relative;width:100%;border-radius:12px;overflow:hidden;background:#000;min-height:220px"><video id="ibV" playsinline muted autoplay style="width:100%;display:block"></video><div id="ibCam"></div><div id="ibFrame" style="position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .15s"></div></div>
+   <div class="row" style="gap:6px;margin-top:8px" id="ibCtl"></div>
+   <div id="ibCamMsg" class="mut" style="margin-top:10px;font-size:14px;min-height:40px">바코드를 네모 안에 맞춰 주세요 · 10~20cm 거리</div><button class="btn pri" style="width:100%;margin-top:8px" id="ibCamX">다 찍었어요</button>`, ibCamStop);
+  $('ibCamX').onclick = closeSheet;
+  const msg = t => { const m = $('ibCamMsg'); if (m) m.innerHTML = t; };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}}); }
+  catch (e) { msg('<span style="color:var(--dan)">카메라를 켤 수 없어요. 브라우저 카메라 권한을 허용해 주세요.</span>'); return; }
+  const v = $('ibV'); if (!v) { stream.getTracks().forEach(t => t.stop()); return; }
+  const track = stream.getVideoTracks()[0]; IB.cam = {stream, stop:false};
+  v.srcObject = stream; try { await v.play(); } catch (e) {}
+  try { await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); } catch (e) {}
+  // 플래시·줌 (되는 폰만)
+  try { const cap = track.getCapabilities ? track.getCapabilities() : {}, ctl = $('ibCtl'); let h = '';
+    if (cap.torch) h += `<button class="pill" id="ibTorch">🔦 플래시</button>`;
+    if (cap.zoom) h += `<span class="mut" style="font-size:12px">줌</span><input type="range" id="ibZoom" min="${cap.zoom.min}" max="${Math.min(cap.zoom.max, 5)}" step="0.1" value="${Math.min(Math.max(cap.zoom.min, 1.5), cap.zoom.max)}" style="flex:1">`;
+    if (ctl) ctl.innerHTML = h;
+    if (cap.zoom) { try { await track.applyConstraints({advanced:[{zoom:+$('ibZoom').value}]}); } catch (e) {} $('ibZoom').oninput = e => track.applyConstraints({advanced:[{zoom:+e.target.value}]}).catch(() => {}); }
+    if (cap.torch) { let on = false; $('ibTorch').onclick = () => { on = !on; track.applyConstraints({advanced:[{torch:on}]}).catch(() => {}); $('ibTorch').classList.toggle('on', on); }; }
+  } catch (e) {}
+  const det = await ibDetector();
+  if (!det) { // 예전 방식
+    stream.getTracks().forEach(t => t.stop()); IB.cam = null; v.remove(); $('ibFrame') && $('ibFrame').remove();
+    try { await loadJs('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js');
+      const F = Html5QrcodeSupportedFormats, q = new Html5Qrcode('ibCam', {formatsToSupport:[F.EAN_13, F.EAN_8, F.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
+      IB.cam = {h5:q}; await q.start({facingMode:'environment'}, {fps:15, disableFlip:true, qrbox:(w, h) => ({width:Math.floor(w * .9), height:Math.floor(h * .45)}), videoConstraints:{facingMode:'environment', width:{ideal:1920}, height:{ideal:1080}}}, ibHit, () => {});
+    } catch (e) { msg('<span style="color:var(--dan)">카메라 인식기를 불러오지 못했어요. 리더기나 직접 입력을 써 주세요.</span>'); }
+    return;
+  }
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
+  let busy = false;
+  const loop = async () => {
+    if (!IB.cam || IB.cam.stop) return;
+    if (!busy && v.readyState >= 2 && v.videoWidth) {
+      busy = true;
+      try { // 네모 부분만 잘라서 확대 → 멀리서도 잘 읽힘
+        const W = v.videoWidth, H = v.videoHeight, sx = W * .08, sy = H * .25, sw = W * .84, sh = H * .5;
+        cv.width = Math.min(1600, sw); cv.height = Math.round(cv.width * sh / sw); cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        let r = await det.detect(cv); if (!r.length) r = await det.detect(v);
+        if (r.length) ibHit(r[0].rawValue);
+      } catch (e) {}
+      busy = false;
+    }
+    setTimeout(loop, 70);
+  };
+  loop();
+}
+function ibCamStop() { const c = IB.cam; IB.cam = null; if (c) { c.stop = true; if (c.stream) c.stream.getTracks().forEach(t => t.stop()); if (c.h5) c.h5.stop().catch(() => {}).finally(() => { try { c.h5.clear(); } catch (e) {} }); } render(); }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ibIn') { const v = e.target.value.trim(); e.target.value = ''; if (v) { ibAdd(v, 1); render(); setTimeout(() => $('ibIn') && $('ibIn').focus(), 0); } } });
 
 /* ───────── 먼슬리 ───────── */
