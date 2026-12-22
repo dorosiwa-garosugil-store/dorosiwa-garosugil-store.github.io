@@ -31,6 +31,7 @@ function doGet(e) {
     if (q.dp) return out_(dpAll_());
     if (q.visits) return out_(visits_(String(q.visits)));
     if (q.naver) return out_(naver_());
+    if (q.inb) return out_(inbAll_());
     if (q.logs) return out_(rangeLog_(date_(q.from), date_(q.to)));
     if (q.pos) return out_(pos_(q));
     if (q.qdiff) return out_(qdAll_());
@@ -56,6 +57,7 @@ function doPost(e) {
     if (b.kind === 'loss') return out_(saveLoss_(b));
     if (b.kind === 'qdiff') return out_(saveQd_(b));
     if (b.kind === 'dp') return out_(saveDp_(b));
+    if (b.kind === 'inb') return out_(saveInb_(b));
     const date = date_(b.date), key = 'CK_' + date;
     const id = String(b.id || '');
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw Error('항목 오류');
@@ -368,6 +370,55 @@ function saveDp_(b) {
     dpLog_(by, '제외 기록 삭제', dpDesc_(dpObj_(DO_KEYS, f.r))); so.deleteRow(f.i);
   } else throw Error('알 수 없는 요청');
   return b.lite ? {ok: true} : dpAll_();
+}
+
+/* ── 입고 체크 (12/22): 직원이 박스 바코드를 찍어 발주 엑셀과 비교. 스크립트 속성 IB_<id> = gzip JSON {id,title,date,by,at,order:[[바코드,수량,상품명,규격]],scan:{바코드:수량},done} · 60일 보관 ── */
+function ibGet_(id) {
+  const v = P.getProperty('IB_' + id); if (!v) return null;
+  return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(v), 'application/x-gzip')).getDataAsString('UTF-8'));
+}
+function ibPut_(o) {
+  const v = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(o), 'application/json')).getBytes());
+  if (v.length > 9000) throw Error('목록이 너무 길어요. 발주 엑셀을 나눠서 올려 주세요');
+  P.setProperty('IB_' + o.id, v);
+}
+function ibOrder_(a) {
+  return (a || []).slice(0, 400).map(function (r) { return [s_(r[0], 20).replace(/[^0-9A-Za-z-]/g, ''), Math.max(0, Math.min(9999, Math.round(Number(r[1]) || 0))), s_(r[2], 30), s_(r[3], 20)]; }).filter(function (r) { return r[0] && r[1]; });
+}
+function inbAll_() {
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), old = Utilities.formatDate(new Date(Date.now() - 60 * 864e5), 'Asia/Seoul', 'yyyy-MM-dd'), list = [];
+  P.getKeys().filter(function (k) { return k.indexOf('IB_') === 0; }).forEach(function (k) {
+    try { const o = ibGet_(k.slice(3)); if (!o || o.date < old) P.deleteProperty(k); else list.push(o); } catch (e) {}
+  });
+  list.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+  return {ok: true, list: list, today: today};
+}
+function saveInb_(b) {
+  const id = String(b.id || ''), now = new Date().toISOString(), by = s_(b.by, 20);
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw Error('항목 오류');
+  if (b.op === 'new') {
+    if (P.getProperty('IB_' + id)) return {ok: true, item: ibGet_(id)};
+    const o = {id: id, title: s_(b.title, 40), date: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), by: by, at: now, order: ibOrder_(b.order), oname: s_(b.oname, 60), scan: {}, done: null};
+    ibPut_(o); return {ok: true, item: o};
+  }
+  const o = ibGet_(id); if (!o) throw Error('없는 입고 체크예요 (지워졌을 수 있어요)');
+  if (b.op === 'del') { P.deleteProperty('IB_' + id); return {ok: true, del: id}; }
+  if (b.op === 'scan') {
+    Object.keys(b.d || {}).slice(0, 300).forEach(function (k) {
+      const bc = s_(k, 20).replace(/[^0-9A-Za-z-]/g, ''); if (!bc) return;
+      const n = (o.scan[bc] || 0) + Math.round(Number(b.d[k]) || 0);
+      if (n > 0) o.scan[bc] = Math.min(9999, n); else delete o.scan[bc];
+    });
+    if (b.names) Object.keys(b.names).slice(0, 50).forEach(function (k) { if (o.scan[k] && !o.order.some(function (r) { return r[0] === k; })) { o.xn = o.xn || {}; o.xn[k] = s_(b.names[k], 40); } });
+  }
+  else if (b.op === 'order') { o.order = ibOrder_(b.order); o.oname = s_(b.oname, 60); }
+  else if (b.op === 'title') o.title = s_(b.title, 40);
+  else if (b.op === 'done') o.done = {by: by, at: now};
+  else if (b.op === 'undone') o.done = null;
+  else if (b.op === 'reset') o.scan = {};
+  else throw Error('동작 오류');
+  o.at = now; o.last = by;
+  ibPut_(o); return {ok: true, item: o};
 }
 
 /* ── 네이버 예약 메일 (12/17) — 이 계정 Gmail의 [네이버 예약] 메일을 읽어 예약 목록으로 (확정·취소, 예약번호 기준 최신 상태) ── */
