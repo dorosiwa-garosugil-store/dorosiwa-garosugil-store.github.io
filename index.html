@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.23-2';
+const APP_VER = '2026.12.23-3';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1035,11 +1035,11 @@ const ckText = id => { const ii = (C().idle || []).find(x => x.id === id); if (i
 const ckAll = part => ckItems(part).flatMap(([, l]) => l.filter(i => i.id));
 function ckDone(part) { const all = ckAll(part); return [all.filter(i => CK.checks[i.id]).length, all.length]; }
 function ckLocal() { if (CK.date !== T.date || !CK.loaded) { CK.date = T.date; CK.checks = ls.get('ck_' + T.date, {}); CK.loaded = true; } }
-function ckSummary() { if (!ckUrl()) { ckLocal(); const [a, b] = ckDone('open'), [c, e] = ckDone('close'); return `오픈 ${a}/${b} · 마감 ${c}/${e}`; } if (!CK.loaded || CK.date !== T.date) { ckLoad(); return '오픈 · 마감'; } const [a, b] = ckDone('open'), [c, e] = ckDone('close'); return `오픈 ${a}/${b} · 마감 ${c}/${e}`; }
+function ckSummary() { if (!ckUrl()) { ckLocal(); const [a, b] = ckDone('open'), [c, e] = ckDone('close'); return `오픈 ${a}/${b} · 마감 ${c}/${e}`; } if (!CK.loaded || CK.date !== T.date) { if (Date.now() - (CK.at || 0) > 20000) ckLoad(); return '오픈 · 마감'; } const [a, b] = ckDone('open'), [c, e] = ckDone('close'); return `오픈 ${a}/${b} · 마감 ${c}/${e}`; }
 async function ckLoad(quiet) {
   if (!ckUrl() || CK.loading) return; CK.loading = true;
-  try { const r = await fetch(ckUrl() + '?date=' + T.date + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); if (!Object.keys(CK.busy).length) { CK.checks = j.checks || {}; } CK.date = j.date; CK.loaded = true; CK.err = ''; CK.at = Date.now(); }
-  catch (e) { CK.err = '체크 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+  try { const r = await fetch(ckUrl() + '?date=' + T.date + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); if (!Object.keys(CK.busy).length) { CK.checks = j.checks || {}; } CK.date = T.date; CK.loaded = true; CK.err = ''; CK.at = Date.now(); }
+  catch (e) { CK.err = '체크 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; CK.at = Date.now(); }
   finally { CK.loading = false; if ((S.tab === 'check' || S.tab === 'today' || S.tab === 'todo') && !typing()) render(); }
 }
 async function ckToggle(id) {
@@ -1056,7 +1056,7 @@ function ckPoll() { clearInterval(CK.timer); CK.timer = setInterval(() => { if (
 function vCheck() {
   if (CK.date !== T.date) { CK.loaded = false; CK.checks = {}; }
   if (!ckUrl()) ckLocal();
-  if (ckUrl() && (!CK.loaded || Date.now() - (CK.at || 0) > 5000)) ckLoad(); ckPoll();
+  if (ckUrl() && Date.now() - (CK.at || 0) > 5000) ckLoad(); ckPoll();
   if (!S.ckPart) S.ckPart = T.hour < 15 ? 'open' : 'close';
   const part = S.ckPart, label = new Date(T.date + 'T12:00:00').toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'short'});
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">체크리스트</b><span class="mut">${label}</span></div>`;
@@ -1130,8 +1130,8 @@ async function lgLoad(date) {
   LG.date = date; LG.err = '';
   if (!ckUrl()) { LG.day = lgLocalDay(date); return; }
   LG.loading = true; LG.day = null;
-  try { const r = await fetch(ckUrl() + '?log=' + date + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); if (LG.date === date) LG.day = j.log; }
-  catch (e) { LG.err = '기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+  try { const r = await fetch(ckUrl() + '?log=' + date + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); if (LG.date === date) LG.day = j.log || {date, traffic:null, foreign:[]}; }
+  catch (e) { LG.err = '기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; LG.day = {date, traffic:null, foreign:[]}; }
   finally { LG.loading = false; if (S.tab === 'log') render(); }
 }
 async function lgPost(body) {
@@ -1418,7 +1418,7 @@ const idleItems = () => (C().idle || []).filter(i => i.id);
 function vTodo() {
   if (CK.date !== T.date) { CK.loaded = false; CK.checks = {}; }
   if (!ckUrl()) ckLocal();
-  if (ckUrl() && (!CK.loaded || Date.now() - (CK.at || 0) > 5000)) ckLoad(); ckPoll();
+  if (ckUrl() && Date.now() - (CK.at || 0) > 5000) ckLoad(); ckPoll();
   const adm = admin(), idle = idleItems(), done = idle.filter(i => CK.checks[i.id]).length;
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="go" data-v="today">‹ 홈</button><b style="font-size:18px;margin-left:6px" class="grow">해야 할 일</b></div>`;
   if (ckUrl() && CK.err) h += `<div class="warn">${esc(CK.err)}</div>`;

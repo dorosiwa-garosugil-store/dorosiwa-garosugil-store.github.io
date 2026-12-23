@@ -425,14 +425,22 @@ function saveInb_(b) {
 function naver_() {
   const cache = CacheService.getScriptCache(), hit = cache.get('NAVER_B');
   if (hit) return JSON.parse(hit);
-  const msgs = [];
-  GmailApp.search('subject:"[네이버 예약]" newer_than:90d', 0, 200).forEach(function (th) {
-    th.getMessages().forEach(function (m) { msgs.push(m); });
+  // 이미 읽은 메일은 다시 안 읽음 (NAVER_P: {메일id: 파싱 결과}) → 새 메일만 본문 읽기
+  const props = PropertiesService.getScriptProperties();
+  let seen = {}; try { seen = JSON.parse(props.getProperty('NAVER_P') || '{}'); } catch (e) {}
+  const msgs = [], keep = {};
+  GmailApp.search('subject:"[네이버 예약]" newer_than:60d', 0, 100).forEach(function (th) {
+    th.getMessages().forEach(function (m) {
+      const id = m.getId();
+      if (!seen[id]) seen[id] = {r: naverParse_(m.getSubject(), m.getPlainBody() || ''), d: m.getDate().getTime()};
+      keep[id] = seen[id]; msgs.push(keep[id]);
+    });
   });
-  msgs.sort(function (a, b) { return a.getDate() - b.getDate(); });
+  try { props.setProperty('NAVER_P', JSON.stringify(keep)); } catch (e) {}
+  msgs.sort(function (a, b) { return a.d - b.d; });
   const map = {};
   msgs.forEach(function (m) {
-    const r = naverParse_(m.getSubject(), m.getPlainBody() || '');
+    const r = m.r;
     if (!r) return;
     const old = map[r.no] || {};
     map[r.no] = {no: r.no, who: r.who || old.who || '', date: r.date || old.date || '', time: r.time || old.time || '', prod: r.prod || old.prod || '', req: r.req != null ? r.req : (old.req || ''), st: r.st, at: m.getDate().toISOString()};
@@ -441,7 +449,7 @@ function naver_() {
   const list = Object.keys(map).map(function (k) { return map[k]; }).filter(function (x) { return x.date && x.date >= from; });
   list.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
   const res = {ok: true, list: list, at: new Date().toISOString()};
-  cache.put('NAVER_B', JSON.stringify(res), 120);
+  cache.put('NAVER_B', JSON.stringify(res), 300);
   return res;
 }
 function naverParse_(subj, body) {
