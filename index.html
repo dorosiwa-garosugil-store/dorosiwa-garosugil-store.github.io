@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.22-8';
+const APP_VER = '2026.12.23-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -665,7 +665,7 @@ function vInb() {
       return `<button class="card row" style="width:100%;text-align:left;gap:10px" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} 올림${x.by ? ` · ${esc(x.by)}` : ''} · ${oq ? `발주 ${oq}개 · ` : ''}찍음 ${sc}개</span></span>${stt}</button>`; }).join('') + `<button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
   }
   const rows = ibRows(o), sc = rows.reduce((a, r) => a + r.s, 0), oq = rows.reduce((a, r) => a + r.q, 0), cnt = k => rows.filter(r => r.st === k).length;
-  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="ibBack">‹ 목록</button><b style="font-size:17px;margin-left:6px" class="grow">${esc(o.title || o.date + ' 입고')}</b><button class="pill" data-act="ibRe">↻</button></div>`;
+  let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="ibBack">‹ 목록</button><button class="grow" style="font-size:17px;font-weight:800;margin-left:6px;text-align:left;background:none;border:0;color:inherit;padding:0" data-act="ibTitle">${esc(o.title || o.date + ' 입고')} <span class="mut" style="font-size:12px;font-weight:500">✏️</span></button><button class="pill" data-act="ibRe">↻</button></div>`;
   h += `<div class="card" style="padding:12px">`;
   if (!o.done) h += `<div class="row" style="gap:6px"><input id="ibIn" data-keep="1" inputmode="numeric" placeholder="바코드 찍기 (리더기·직접 입력 후 Enter)" style="flex:1;min-width:0"><button class="btn sm" data-act="ibCam">📷 카메라</button></div>`;
   const lr = IB.last && rows.find(r => r.b === IB.last);
@@ -2608,6 +2608,8 @@ document.addEventListener('click', async e => {
     case 'ibOpen': IB.cur = v; IB.last = null; IB.f = 'all'; scrollTo(0, 0); break;
     case 'ibBack': ibFlush(); IB.cur = null; break;
     case 'ibF': IB.f = v; break;
+    case 'ibTitle': { const o = ibCur(); if (!o) return; sheet(`<h2>이름 바꾸기</h2><input id="ibTT" value="${esc(o.title || '')}" style="width:100%;margin:6px 0 14px"><button class="btn pri" style="width:100%" id="ibTS">저장</button>`);
+      $('ibTS').onclick = async () => { const t = $('ibTT').value.trim(); if (!t) return; try { const j = await ibPost({op:'title', id:o.id, title:t}); ibPut(ibApplyPend(j.item)); closeSheet(); render(); } catch (e) { toast(String(e.message || e), true); } }; return; }
     case 'ibPlus': ibAdd(v, 1); break;
     case 'ibMinus': ibAdd(v, -1); break;
     case 'ibCam': ibCamOpen(); return;
