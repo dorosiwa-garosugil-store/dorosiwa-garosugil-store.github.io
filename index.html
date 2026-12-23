@@ -311,7 +311,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.23-3';
+const APP_VER = '2026.12.24-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -1879,7 +1879,7 @@ async function vsLoad(force) {
   nbLoad(force);
   if (!ckUrl() || !vsSid() || VS.loading) return; if (!force && VS.loaded && Date.now() - VS.at < 120000) return;
   VS.loading = true;
-  try { const r = await fetch(ckUrl() + '?visits=' + vsSid() + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); VS.list = j.visits || []; VS.err = ''; }
+  try { const r = await fetch(ckUrl() + '?visits=' + vsSid() + '&t=' + Date.now()); const j = await r.json(); if (!j.ok) throw Error(j.error); VS.list = (j.visits || []).filter(x => [x.name, x.handle, x.gift].some(v => v && v !== '-')); VS.err = ''; }
   catch (e) { VS.err = '체험단 명단을 불러오지 못했어요'; } finally { VS.loaded = true; VS.at = Date.now(); VS.loading = false; if (['consult', 'today', 'daily', 'todo'].includes(S.tab) && !typing()) render(); }
 }
 function vsItems() {

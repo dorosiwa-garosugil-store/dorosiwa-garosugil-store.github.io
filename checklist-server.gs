@@ -509,7 +509,7 @@ function visitRows_(v, hr, tabMode, out) {
     let ts = t instanceof Date ? Utilities.formatDate(t, 'Asia/Seoul', 'HH:mm') : String(t || '').trim();
     const tm = ts.match(/^(\d{1,2}):(\d{2})/); if (tm) ts = ('0' + tm[1]).slice(-2) + ':' + tm[2];
     if (ds) { lastD = ds; lastT = ''; }
-    else if (String(d || '').trim() === '' && lastD && (str('name') || str('handle') || ts)) ds = lastD;
+    else if (String(d || '').trim() === '' && lastD && ((str('name') && str('name') !== '-') || (str('handle') && str('handle') !== '-') || ts)) ds = lastD;   // '-'만 있는 빈 줄은 방문 아님
     if (!ds) {   // 날짜·이름·시간 다 비고 지급 품목만 있는 줄 = 바로 위 방문의 추가 품목
       const pv = out.length > start ? out[out.length - 1] : null, gx = [str('gift'), str('opt'), str('n') && str('n') !== '-' ? str('n') + '개' : ''].filter(function (x) { return x && x !== '-'; }).join(' ');
       if (pv && lastD && String(d || '').trim() === '' && str('gift') && str('gift') !== '-') pv.gift = pv.gift ? pv.gift + ', ' + gx : gx;
