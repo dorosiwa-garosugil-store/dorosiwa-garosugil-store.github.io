@@ -313,7 +313,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.24-4';
+const APP_VER = '2026.12.24-5';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2277,7 +2277,7 @@ async function lsOk(id, on) {
   } catch (e) { toast('저장하지 못했어요', true); }
 }
 function csvDown(name, head, rows) {
-  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const q = v => { const t = String(v ?? ''); return /^\d{11,}$/.test(t) ? '"=""' + t + '"""' : '"' + t.replace(/"/g, '""') + '"'; };
   const csv = '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
@@ -2624,7 +2624,7 @@ document.addEventListener('click', async e => {
     case 'ibDone': case 'ibUndone': { const o = ibCur(); if (!o) return; await ibFlush(); try { const isD = a.dataset.act === 'ibDone', j = await ibPost({op:isD ? 'done' : 'undone', id:o.id}); ibPut(j.item); toast(isD ? '완료했어요 · 매니저에게 내역서 전달해 주세요' : '완료를 취소했어요'); } catch (e) { toast(String(e.message || e), true); } break; }
     case 'ibCopy': { const o = ibCur(); if (!o) return; const l = Object.entries(o.scan).filter(([, n]) => n > 0); if (!l.length) { toast('찍은 상품이 없어요', true); return; } navigator.clipboard.writeText(l.map(([b, n]) => `${b}\t${n}`).join('\n')).then(() => toast(`${l.length}줄 복사했어요 (바코드 · 수량)`), () => toast('복사하지 못했어요', true)); return; }
     case 'ibCsv': { const o = ibCur(); if (!o) return; csvDown(`가로수길점_입고체크_${o.date}.csv`, ['상품명', '규격', '바코드', '발주', '찍은 수량', '차이', '상태'], ibRows(o).map(r => [r.n, r.sp, r.b, r.q, r.s, r.s - r.q, IB_ST[r.st][0]])); return; }
-    case 'ibCsvBad': { const o = ibCur(); if (!o) return; const rs = ibRows(o).filter(r => r.st !== 'ok'); if (!rs.length) { toast('오입고 건이 없어요'); return; } csvDown(`가로수길점_오입고_${o.date}.csv`, ['상품명', '규격', '바코드', '발주', '입고(찍은 수량)', '차이', '상태'], rs.map(r => [r.n, r.sp, r.b, r.q, r.s, r.s - r.q, IB_ST[r.st][0]])); return; }
+    case 'ibCsvBad': { const o = ibCur(); if (!o) return; const rs = ibRows(o).filter(r => r.st !== 'ok'); if (!rs.length) { toast('오입고 건이 없어요'); return; } csvDown(`가로수길점_오입고_${o.date}.csv`, ['상품명', '규격', '바코드', '발주', '입고', '차이', '상태'], rs.map(r => [r.n, r.sp, r.b, r.q, r.s, r.s - r.q, IB_ST[r.st][0]])); return; }
     case 'ibReset': case 'ibDel': { const o = ibCur(); if (!o) return; const isDel = a.dataset.act === 'ibDel'; if (!(await ask(isDel ? '이 입고 체크를 삭제할까요?' : '찍은 수량을 모두 비울까요?', isDel ? '삭제' : '비우기', true))) return; await ibFlush(); try { const j = await ibPost({op:isDel ? 'del' : 'reset', id:o.id}); if (isDel) { IB.list = IB.list.filter(x => x.id !== o.id); IB.cur = null; } else { IB.pend = {}; ibPut(j.item); } } catch (e) { toast(String(e.message || e), true); } break; }
     case 'slR': SL.range = v; if (SL.err !== 'BAD_SALES_KEY') SL.err = ''; break;
     case 'slRe': delete SL.data[SL.range]; SL.err = ''; break;
