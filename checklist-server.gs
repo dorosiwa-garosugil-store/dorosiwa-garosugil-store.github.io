@@ -443,7 +443,7 @@ function naver_() {
     const r = m.r;
     if (!r) return;
     const old = map[r.no] || {};
-    map[r.no] = {no: r.no, who: r.who || old.who || '', date: r.date || old.date || '', time: r.time || old.time || '', prod: r.prod || old.prod || '', req: r.req != null ? r.req : (old.req || ''), st: r.st, at: m.getDate().toISOString()};
+    map[r.no] = {no: r.no, who: r.who || old.who || '', date: r.date || old.date || '', time: r.time || old.time || '', prod: r.prod || old.prod || '', req: r.req != null ? r.req : (old.req || ''), st: r.st, at: new Date(m.d).toISOString()};
   });
   const from = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), 'Asia/Seoul', 'yyyy-MM-dd');
   const list = Object.keys(map).map(function (k) { return map[k]; }).filter(function (x) { return x.date && x.date >= from; });
