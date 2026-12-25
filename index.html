@@ -313,7 +313,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.25-1';
+const APP_VER = '2026.12.25-2';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -2277,8 +2277,8 @@ async function lsOk(id, on) {
     await lsPost({act:on ? 'ok' : 'unok', id}); toast(on ? '최종 확인했어요' : '확인을 취소했어요'); render();
     if (on && x.src === 'DP') {
       const m = dpList().find(d => d.fl !== 'keep' && (x.pid ? d.pid === x.pid : d.name === x.name) && (d.color || '') === (x.color || '') && (!x.size || (d.size || '') === x.size));
-      if (m && await ask(`DP 재고에서도 빼둘까요?\n${m.name} ${dpSpec(m)} (${zoneName(m.fl, m.zone)}) ${m.qty}개 → ${Math.max(0, m.qty - x.qty)}개`, '빼기')) {
-        try { if (m.qty <= x.qty) await dpPost({act:'del', id:m.id}, 'DP 재고에서 뺐어요', () => { D.dp = dpList().filter(d => d.id !== m.id); }); else { const item = {...m, qty:m.qty - x.qty}; await dpPost({act:'edit', item}, 'DP 재고에서 뺐어요', () => { m.qty = item.qty; }); } } catch (e) { dpErr(e); }
+      if (m && await ask(`DP 재고에서도 빼둘까요?\n${m.name} ${dpSpec(m)} (${zoneName(m.fl, m.zone)}) ${m.qty}개 → ${Math.max(0, m.qty - x.qty)}개${m.qty <= x.qty ? '\n(0개가 되면 DP 부족에 올라가서 다시 걸 수 있게 알려 줘요)' : ''}`, '빼기')) {
+        try { const item = {...m, qty:Math.max(0, m.qty - x.qty)}; await dpPost({act:'edit', item}, item.qty ? 'DP 재고에서 뺐어요' : "DP 재고에서 뺐어요 · 'DP 부족'에 올렸어요", () => { m.qty = item.qty; }); } catch (e) { dpErr(e); }   // 0이 되면 지우지 않고 0으로 → DP 부족(다시 걸기) 목록
       }
     }
   } catch (e) { toast('저장하지 못했어요', true); }
