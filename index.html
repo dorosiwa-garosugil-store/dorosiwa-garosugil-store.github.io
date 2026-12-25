@@ -313,7 +313,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.24-5';
+const APP_VER = '2026.12.25-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
@@ -663,11 +663,18 @@ function vInb() {
     if (IB.err) h += `<div class="warn">${esc(IB.err)}</div>`;
     if (!IB.list) return h + `<div class="card empty">불러오는 중…</div>`;
     if (!IB.list.length) return h + `<div class="card empty">아직 입고 체크가 없어요</div><button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
-    return h + IB.list.map(x => { const sc = Object.values(x.scan).reduce((a, v) => a + v, 0), oq = x.order.reduce((a, r) => a + r[1], 0);
+    const card = x => { const sc = Object.values(x.scan).reduce((a, v) => a + v, 0), oq = x.order.reduce((a, r) => a + r[1], 0);
       const stt = x.done ? `<span style="color:var(--ok);font-weight:750;font-size:13px">완료 ✓<br><small class="mut">${esc(x.done.by || '')}</small></span>` : sc ? '<span style="color:#c77700;font-weight:750;font-size:13px">찍는 중</span>' : '<span style="color:var(--dan);font-weight:750;font-size:13px">입고 대기</span>';
 
       const ps = (TD.data['ibpos-' + x.id] || {}).done, pchk = `<span ${admin() ? `data-act="ibPos" data-v="${esc(x.id)}" ` : ''}style="display:block;margin-top:5px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;${ps ? 'background:#e6f6ec;color:var(--ok)' : 'background:var(--soft);color:var(--mut)'};${admin() ? 'cursor:pointer' : ''}">${ps ? '✓ 포스 재고 등록' : (admin() ? '☐ 포스 재고 등록' : '포스 등록 전')}</span>`;
-      return `<div class="card row" style="width:100%;text-align:left;gap:10px;cursor:pointer" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} 올림${x.by ? ` · ${esc(x.by)}` : ''} · ${oq ? `발주 ${oq}개 · ` : ''}찍음 ${sc}개</span></span><span style="text-align:right">${stt}${pchk}</span></div>`; }).join('') + `<button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
+      return `<div class="card row" style="width:100%;text-align:left;gap:10px;cursor:pointer" data-act="ibOpen" data-v="${esc(x.id)}"><span class="grow"><b>${esc(x.title || x.date + ' 입고')}</b><br><span class="mut" style="font-size:12.5px">${esc(x.date.slice(5).replace('-', '/'))} 올림${x.by ? ` · ${esc(x.by)}` : ''} · ${oq ? `발주 ${oq}개 · ` : ''}찍음 ${sc}개</span></span><span style="text-align:right">${stt}${pchk}</span></div>`; };
+    const psOf = x => (TD.data['ibpos-' + x.id] || {}).done, age = x => { const p = psOf(x); return (Date.now() - new Date(p.at || (x.done && x.done.at) || 0).getTime()) / 864e5; };
+    const act = IB.list.filter(x => !x.done), need = IB.list.filter(x => x.done && !psOf(x)), fin = IB.list.filter(x => x.done && psOf(x) && age(x) < 7), old = IB.list.filter(x => x.done && psOf(x) && age(x) >= 7);
+    h += act.map(card).join('') + need.map(card).join('');
+    if (fin.length) h += `<div class="mut" style="font-size:12px;margin:12px 2px 6px">포스 재고 등록 완료</div><div style="opacity:.55">${fin.map(card).join('')}</div>`;
+    h += `<button class="pill" style="margin-top:6px" data-act="ibNew">+ 발주 엑셀 없이 입고 체크</button>`;
+    if (old.length) h += `<div style="margin-top:14px"><button class="pill" data-act="ibOld">${IB.showOld ? '▲ 지난 입고 접기' : `▼ 지난 입고 ${old.length}건`}</button>${IB.showOld ? `<div style="opacity:.55;margin-top:8px">${old.map(card).join('')}</div>` : ''}</div>`;
+    return h;
   }
   const rows = ibRows(o), sc = rows.reduce((a, r) => a + r.s, 0), oq = rows.reduce((a, r) => a + r.q, 0), cnt = k => rows.filter(r => r.st === k).length;
   let h = `<div class="row" style="margin:6px 0 10px"><button class="pill" data-act="ibBack">‹ 목록</button><button class="grow" style="font-size:17px;font-weight:800;margin-left:6px;text-align:left;background:none;border:0;color:inherit;padding:0" data-act="ibTitle">${esc(o.title || o.date + ' 입고')} <span class="mut" style="font-size:12px;font-weight:500">✏️</span></button><button class="pill" data-act="ibRe">↻</button></div>`;
@@ -2624,6 +2631,7 @@ document.addEventListener('click', async e => {
     case 'ibDone': case 'ibUndone': { const o = ibCur(); if (!o) return; await ibFlush(); try { const isD = a.dataset.act === 'ibDone', j = await ibPost({op:isD ? 'done' : 'undone', id:o.id}); ibPut(j.item); toast(isD ? '완료했어요 · 매니저에게 내역서 전달해 주세요' : '완료를 취소했어요'); } catch (e) { toast(String(e.message || e), true); } break; }
     case 'ibCopy': { const o = ibCur(); if (!o) return; const l = Object.entries(o.scan).filter(([, n]) => n > 0); if (!l.length) { toast('찍은 상품이 없어요', true); return; } navigator.clipboard.writeText(l.map(([b, n]) => `${b}\t${n}`).join('\n')).then(() => toast(`${l.length}줄 복사했어요 (바코드 · 수량)`), () => toast('복사하지 못했어요', true)); return; }
     case 'ibCsv': { const o = ibCur(); if (!o) return; csvDown(`가로수길점_입고체크_${o.date}.csv`, ['상품명', '규격', '바코드', '발주', '찍은 수량', '차이', '상태'], ibRows(o).map(r => [r.n, r.sp, r.b, r.q, r.s, r.s - r.q, IB_ST[r.st][0]])); return; }
+    case 'ibOld': IB.showOld = !IB.showOld; break;
     case 'ibCsvBad': { const o = ibCur(); if (!o) return; const rs = ibRows(o).filter(r => r.st !== 'ok'); if (!rs.length) { toast('오입고 건이 없어요'); return; } csvDown(`가로수길점_오입고_${o.date}.csv`, ['상품명', '규격', '바코드', '발주', '입고', '차이', '상태'], rs.map(r => [r.n, r.sp, r.b, r.q, r.s, r.s - r.q, IB_ST[r.st][0]])); return; }
     case 'ibReset': case 'ibDel': { const o = ibCur(); if (!o) return; const isDel = a.dataset.act === 'ibDel'; if (!(await ask(isDel ? '이 입고 체크를 삭제할까요?' : '찍은 수량을 모두 비울까요?', isDel ? '삭제' : '비우기', true))) return; await ibFlush(); try { const j = await ibPost({op:isDel ? 'del' : 'reset', id:o.id}); if (isDel) { IB.list = IB.list.filter(x => x.id !== o.id); IB.cur = null; } else { IB.pend = {}; ibPut(j.item); } } catch (e) { toast(String(e.message || e), true); } break; }
     case 'slR': SL.range = v; if (SL.err !== 'BAD_SALES_KEY') SL.err = ''; break;
