@@ -289,9 +289,12 @@ function csOverlay(date, dl) {
   // 12/10: 관리자가 저장할 때 이미 보였던 예약 시간(csSeen)은 저장한 그대로, 저장 뒤 새로 생긴 예약만 '컨설팅' 자동 표시
   const seen = dl.updated && Array.isArray(dl.csSeen) ? dl.csSeen : [];
   const hs = csHours(date).filter(h => !seen.includes(h));
-  if (!hs.length) return dl; const b = [...a]; let ch = false;
-  hs.forEach(x => { const i = x - C().hours.open; if (b[i] && !['컨설팅', '미팅'].includes(b[i])) { b[i] = '컨설팅'; ch = true; } else if (!b[i]) { b[i] = '컨설팅'; ch = true; } });
-  return ch ? {...dl, assign:{...dl.assign, [who]:b}} : dl;
+  if (!hs.length) return dl; const asg = {...dl.assign}, b = [...a]; let ch = false;
+  hs.forEach(x => { const i = x - C().hours.open; if (['컨설팅', '미팅'].includes(b[i])) return;
+    const was = b[i]; b[i] = '컨설팅'; ch = true;
+    // 12/26: 컨설팅 들어가는 시간에 매니저가 2F 캐셔였으면 2F 플로우 → 1F 서포트 순으로 다른 직원을 2F 캐셔로
+    if (was === '2F 캐셔') { const sub = ['2F 플로우', '1F 서포트'].map(p => Object.keys(asg).find(n => n !== who && (asg[n] || [])[i] === p)).find(Boolean); if (sub) { const r = [...asg[sub]]; r[i] = '2F 캐셔'; asg[sub] = r; } } });
+  if (!ch) return dl; asg[who] = b; return {...dl, assign:asg};
 }
 const posAt = (dl, name, hour) => dl ? ((dl.assign || {})[name] || [])[hour - C().hours.open] || null : null;
 const works = (st, hr) => st.sh && st.sh.s < hr + 1 && st.sh.e > hr;
@@ -313,7 +316,7 @@ async function ghGet() {
   if (!r.ok) throw Error('GitHub 응답 ' + r.status);
   const j = await r.json(); return {sha:j.sha, data:JSON.parse(b64dec(j.content))};
 }
-const APP_VER = '2026.12.25-2';
+const APP_VER = '2026.12.26-1';
 /* 사이트 저장 때 3방향 합치기: 불러온 때(base) 이후 내가 바꾼 부분만 최신 파일(remote)에 얹음 → Claude·다른 기기가 그 사이에 넣은 내용이 지워지지 않음 */
 const DKEYS = ['config', 'months', 'daily', 'notices', 'todos', 'stock', 'consults', 'dp', 'dpOut'];
 const pickD = o => Object.fromEntries(DKEYS.map(k => [k, o[k] == null ? (k === 'config' ? {} : /months|daily/.test(k) ? {} : []) : o[k]]));
